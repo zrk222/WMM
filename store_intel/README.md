@@ -1,0 +1,42 @@
+# WMM Store Intel — free reference-equivalent ops
+
+Capability-parity clone of example.com built entirely on **free public
+sources** (iTunes Search/Lookup API, Apple legacy RSS charts, iTunes reviews
+RSS, Meta Ad Library connector slot). Zero paid APIs. All revenue numbers are
+published-formula estimates (`estimate_modeled: true`), unlike closed rivals.
+
+| reference capability | Ours | Status |
+|---|---|---|
+| App lookup/metadata | `engine.lookup / app_search` (iTunes API) | LIVE |
+| Category top charts | `engine.top_charts / snapshot` (RSS, per-genre+storefront) | LIVE |
+| Movers/exploding | `engine.movers` (diffs daily sqlite snapshots) | LIVE *(needs ≥2 days of snapshots)* |
+| Revenue estimates | `revenue.revenue_estimate` (transparent rank-power model) | LIVE (modeled) |
+| Reviews | `audit.reviews` (customer-reviews RSS) | LIVE |
+| ASO audit | `audit.aso_audit` (7-point heuristic) | LIVE |
+| Competitor ads (Meta) | plug token into a Meta Ad Library fetch (next) | SCOPED |
+| MCP connector for Claude | `mcp_server.py` — Bearer-token, read-only, 7 tools | LIVE + VERIFIED |
+
+## One-minute start
+```powershell
+cd store_intel
+python engine.py lookup 324684580              # metadata
+python engine.py snap 6015 top-grossing us 50  # daily snapshot (cron/scheduler this)
+python engine.py movers 6015 top-grossing us 30
+tok=$(python mcp_server.py issue $env:USERNAME)  # per-account connector token
+python mcp_server.py serve 8899                  # POST http://127.0.0.1:8899/api/mcp
+```
+Then in Claude/ChatGPT: Add custom connector → `http://<host>:8899/api/mcp`,
+Bearer token. Tools: app_lookup, app_search, charts_snapshot, movers,
+revenue_estimate, app_reviews, aso_audit.
+
+## Honesty rules baked in
+- Modeled outputs are flagged (`estimate_modeled`) — never presented as actuals.
+- Read-only tool scope; 401 without token (mirrors the reference contract we REA'd).
+- Movers require snapshot accumulation — the engine returns `{movers: []}`
+  rather than inventing history.
+
+## Roadmap (parity completion)
+1. Meta Ad Library connector — free developer app + system-user token.
+2. Signed expiring creative-image proxy (their §6 pattern).
+3. Play Store pairing (ScrapingBee-free path: google-play-scraper OSS libs).
+4. Cron the snapshots (Task Scheduler daily 09:00) so `movers` accrues history.
