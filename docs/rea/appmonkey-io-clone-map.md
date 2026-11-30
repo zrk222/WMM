@@ -67,3 +67,17 @@ Content: `/apps/ios/{storefront-app-id}` · `/ads/model/ios/{id}` ·
 - Full application-graph pass (`rea_analyze_javascript_application`) hit the
   MCP client transport deadline on the 1.5 MB single-line bundle; deferred.
   Route/endpoint inventory above is bundle-text-verified.
+
+## 8. Addendum — MCP connection contract (public docs page /mcp)
+- Endpoint: https://appmonkey.io/api/mcp (transport mentioned: **sse** —
+  Streamable-HTTP/SSE MCP; POST without token → 401; GET → 405)
+- Enrollment: sign in to AppMonkey → add custom connector in Claude/ChatGPT
+  ("Connectors, Add custom connector", paste the URL); each account gets its
+  own connector token (dashboard-issued, pairs with localStorage
+  `appmonkey.token` convention)
+- Scope: "connected assistant can only **read** AppMonkey data" — read-only
+  tool surface (revenue, downloads, competitors, ads queries)
+- WMM replication recipe: token-per-account MCP endpoint, read-only toolset,
+  custom-connector onboarding page as distribution funnel.
+- Deferred pending credentials: full tools/list enumeration requires a live
+  account token (401 otherwise).
