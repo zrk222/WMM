@@ -85,11 +85,14 @@ def movers(category, feed="top-grossing", storefront="us", days=30):
           SELECT MAX(ts) FROM snapshots WHERE storefront=s.storefront AND
           category=s.category AND feed=s.feed)""",(storefront,category,feed)):
         latest[aid]=rk
+    names = {a:n for a,n in con.execute("""SELECT app_id, name FROM snapshots
+        WHERE storefront=? AND category=? AND feed=? GROUP BY app_id""",
+        (storefront,category,feed))}
     out=[]
     for aid,rk_now in latest.items():
         rk_then = old.get(aid)
         if rk_then and rk_then != rk_now:
-            out.append({"app_id": aid, "name": None, "rank_then": rk_then,
+            out.append({"app_id": aid, "name": names.get(aid), "rank_then": rk_then,
                         "rank_now": rk_now, "delta": rk_then-rk_now})
     out.sort(key=lambda x:-abs(x["delta"]))
     return {"window_days": days, "chart": f"{storefront}/{category}/{feed}", "movers": out[:25]}
