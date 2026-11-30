@@ -77,7 +77,8 @@ def call_tool(name, args):
     if name=="app_reviews":       return audit.reviews(args["app_id"], limit=args.get("limit",20))
     if name=="aso_audit":
         m = engine.lookup(args["app_id"])
-        return audit.aso_audit(m.get("raw", m)) if "raw" in m else {"error": m}
+        if "raw" in m: return audit.aso_audit(m["raw"])
+        return {"error": m.get("error","lookup failed"), "hint": "verify app_id/country"}
     if name=="review_topics":     return _lazy("ops_enhance").mine_topics(args["app_id"])
     if name=="keyword_track":     return _lazy("ops_enhance").track_keyword(args["kw"], args["app_id"], args.get("storefront","us"))
     if name=="niche_softness":

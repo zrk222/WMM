@@ -14,7 +14,9 @@ def main(argv):
     elif c=="movers":   import engine; print(json.dumps(engine.movers(*a), indent=1))
     elif c=="revenue":  import revenue; print(json.dumps(revenue.revenue_estimate([{"app_id":x.split("=")[0],"rank":int(x.split("=")[1])} for x in a]), indent=1))
     elif c=="reviews":  import audit; print(json.dumps(audit.reviews(a[0]), indent=1)[:1500])
-    elif c=="aso":      import audit, engine; m=engine.lookup(a[0]); print(json.dumps(audit.aso_audit(m.get("raw",m)), indent=1))
+    elif c=="aso":
+        import audit, engine; m=engine.lookup(a[0])
+        print(json.dumps(audit.aso_audit(m["raw"]) if "raw" in m else {"error": m.get("error","lookup failed")}, indent=1))
     elif c=="pierce":   import pierce; print(json.dumps(pierce.pierce_and_store(*a), indent=1)[:1600])
     elif c=="play":     import pierce; print(json.dumps(pierce.play_scout(*a), indent=1))
     elif c=="playdeep": import play_deep; print(json.dumps(play_deep.track(*a), indent=1)[:1400])
