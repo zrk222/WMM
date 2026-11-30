@@ -36,6 +36,17 @@ def appstore_web(app_id, storefront="us"):
         out["iap_ladder"] = [{"name": n, "price": float(p)} for n, p in iaps[:20]]
         out["iap_min"], out["iap_max"] = min(prices), max(prices)
         out["anchor_estimate"] = round(sorted(prices)[len(prices)//2], 2)  # median price point
+    else:
+        # tolerant fallback: any price-number tokens near "In-App Purchases" section
+        sect = re.search(r'(?:In-App Purchases|In-App Purchase)(.{0,9000}?)(?:Ratings|Reviews|\Z)', page, re.S)
+        if sect:
+            raw_prices = [float(p) for p in
+                          re.findall(r'\$\s*([\d.]+\d)', sect.group(1))][:30]
+            if raw_prices:
+                out["raw_iap_prices"] = raw_prices
+                out["iap_min"], out["iap_max"] = min(raw_prices), max(raw_prices)
+                out["anchor_estimate"] = round(sorted(raw_prices)[len(raw_prices)//2], 2)
+                out["iap_parse_mode"] = "fallback-tolerant"
 
     wn = re.search(r"What.s New.{0,80}?</h2>(.{0,2500}?)</section>", page, re.S)
     if wn:

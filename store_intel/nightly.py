@@ -79,6 +79,15 @@ def run(storefront="us", categories=("6015",)):
                 for s in ab["strikes"][:8])
     except Exception as e:
         rep += f"\n[arbitrage error: {e}]"
+    try:
+        import alpha_viral
+        vtop = alpha_viral.top(48, 5)
+        if vtop:
+            rep += "\n\n# Viral creative (TikTok, 48h outliers)\n" + "\n".join(
+                f"- outlier x{v['outlier']} views={v['views']:,} shares={v['shares']:,} "
+                f"hook='{(v['hook'] or '')[:40]}'" for v in vtop)
+    except Exception as e:
+        rep += f"\n[viral error: {e}]"
     out = REPORTS / f"nightly_{date}.md"
     out.write_text(rep, encoding="utf-8")
     if al or (w["play_packages"]):
