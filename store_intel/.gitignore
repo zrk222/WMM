@@ -1,0 +1,5 @@
+intel.db
+tokens.json
+.tok.txt
+mcp.pid
+__pycache__/
