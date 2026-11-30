@@ -39,6 +39,18 @@ TOOLS = [
  {"name":"aso_audit","description":"Metadata hygiene audit from public listing (heuristic)",
   "inputSchema":{"type":"object","required":["app_id"],"properties":{
     "app_id":{"type":"string"}}}},
+ {"name":"review_topics","description":"Mine loves/gripes/quick-wins from latest public reviews of an app",
+  "inputSchema":{"type":"object","required":["app_id"],"properties":{
+    "app_id":{"type":"string"}}}},
+ {"name":"keyword_track","description":"Record today's App Store SERP rank for a keyword+app; returns rank and history",
+  "inputSchema":{"type":"object","required":["kw","app_id"],"properties":{
+    "kw":{"type":"string"},"app_id":{"type":"string"},"storefront":{"type":"string","default":"us"}}}},
+ {"name":"niche_softness","description":"Genre defense heatmap: HHI + churn per category, top attack targets",
+  "inputSchema":{"type":"object","properties":{
+    "storefront":{"type":"string","default":"us"}}}},
+ {"name":"play_deep_track","description":"Track a Google Play package: rating, neighbors, changelog-diff alpha events",
+  "inputSchema":{"type":"object","required":["package"],"properties":{
+    "package":{"type":"string"}}}},
 ]
 
 def load_tokens():
@@ -52,6 +64,10 @@ def issue(owner):
         "issued": str(engine.datetime.datetime.utcnow())}
     save_tokens(t); return tok
 
+def _lazy(mod):
+    import importlib
+    return importlib.import_module(mod)
+
 def call_tool(name, args):
     if name=="app_lookup":        return engine.lookup(args["app_id"], args.get("country","us"))
     if name=="app_search":        return engine.search(args["term"], limit=args.get("limit",8))
@@ -62,6 +78,12 @@ def call_tool(name, args):
     if name=="aso_audit":
         m = engine.lookup(args["app_id"])
         return audit.aso_audit(m.get("raw", m)) if "raw" in m else {"error": m}
+    if name=="review_topics":     return _lazy("ops_enhance").mine_topics(args["app_id"])
+    if name=="keyword_track":     return _lazy("ops_enhance").track_keyword(args["kw"], args["app_id"], args.get("storefront","us"))
+    if name=="niche_softness":
+        g = _lazy("niche_grid").grid(args.get("storefront","us"))
+        return {"report": g["report"], "top_defense_targets": g["ranking"][:10]}
+    if name=="play_deep_track":   return _lazy("play_deep").track(args["package"])
     return {"error": f"unknown tool {name}"}
 
 def rpc(msg):
