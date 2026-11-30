@@ -61,6 +61,14 @@ def run(storefront="us", categories=("6015",)):
             except Exception as e:
                 lines.append(f"- '{kw}' ERR {str(e)[:50]}")
     rep = "\n".join(lines)
+    try:
+        import niche_grid
+        ng = niche_grid.grid(storefront)
+        rep += "\n\n# Niche grid\n" + "\n".join(
+            f"- {r['name']}: {r.get('softness','-')} ({r.get('verdict','warming')})"
+            for r in ng["ranking"])
+    except Exception as e:
+        rep += f"\n[niche-grid error: {e}]"
     out = REPORTS / f"nightly_{date}.md"
     out.write_text(rep, encoding="utf-8")
     if al or (w["play_packages"]):
