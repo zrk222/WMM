@@ -1,5 +1,10 @@
 intel.db
+keywords.db
 tokens.json
 .tok.txt
 mcp.pid
+alerts.json
+watch.json
+reports/
 __pycache__/
+*.pyc

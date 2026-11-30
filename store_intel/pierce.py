@@ -1,14 +1,26 @@
-"""pierce.py — deep-scrape layer beyond the APIs. Public web pages only.
+"""pierce.py — EXPERIMENTAL, OFF BY DEFAULT (see ENABLE_ENV). Deep-scrape layer beyond the APIs. Public web pages only.
   1) App Store WEB page (apps.apple.com): ratings histogram, IAP ladder,
      what's-new, seller portfolio, Similarapps shelf.
   2) Google Play page scout: installs text, rating, updated, ASO metadata.
 Everything read-only/unauthenticated. Experimental parsing (markup drifts)."""
 import json, re, html, urllib.request, pathlib, sqlite3, datetime
 
-UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36"}
+UA = {"User-Agent": "wmm-intel/1.0 (experimental page reader)"}
+ENABLE_ENV = "STORE_INTEL_EXPERIMENTAL_SCRAPE"
+
+class ExperimentalDisabled(RuntimeError):
+    pass
+
+def _require_enabled():
+    """Store-page scraping is OFF unless the owner sets STORE_INTEL_EXPERIMENTAL_SCRAPE=1.
+    It parses markup with regexes (fragile) and may breach store terms of use: review them first."""
+    import os
+    if os.environ.get(ENABLE_ENV) != "1":
+        raise ExperimentalDisabled(f"pierce is experimental and off by default; set {ENABLE_ENV}=1 to enable")
 DB = pathlib.Path(__file__).parent / "intel.db"
 
 def _get(url):
+    _require_enabled()
     req = urllib.request.Request(url, headers=UA)
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.read().decode("utf-8", "replace")
@@ -35,7 +47,7 @@ def appstore_web(app_id, storefront="us"):
         prices = [float(p) for _, p in iaps]
         out["iap_ladder"] = [{"name": n, "price": float(p)} for n, p in iaps[:20]]
         out["iap_min"], out["iap_max"] = min(prices), max(prices)
-        out["anchor_estimate"] = round(sorted(prices)[len(prices)//2], 2)  # median price point
+        out["median_iap_price"] = round(__import__("statistics").median(prices), 2)  # true median
 
     wn = re.search(r"What.s New.{0,80}?</h2>(.{0,2500}?)</section>", page, re.S)
     if wn:

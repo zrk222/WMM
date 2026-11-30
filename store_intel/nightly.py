@@ -1,7 +1,7 @@
-"""nightly.py — one orchestrated run: snapshots, alerts(webhook/telegram),
-Play deep-track, keyword tracks, morning report. Idempotent, cron-friendly."""
+"""nightly.py — one orchestrated run: snapshots, alerts (webhook/telegram if configured),
+keyword tracks, morning report. (Play tracking removed: no play_deep module exists.) Idempotent, cron-friendly."""
 import json, pathlib, datetime, urllib.request
-import engine, ops_enhance, play_deep
+import engine, ops_enhance
 
 HERE = pathlib.Path(__file__).parent
 REPORTS = HERE / "reports"; REPORTS.mkdir(exist_ok=True)
@@ -9,7 +9,7 @@ WATCH = HERE / "watch.json"
 
 def _watch():
     if WATCH.exists(): return json.loads(WATCH.read_text())
-    return {"apps_ios": [], "play_packages": [], "keywords": [], "keyword_app": None}
+    return {"apps_ios": [], "keywords": [], "keyword_app": None}
 
 def _notify(text):
     cfg = json.loads((HERE/"alerts.json").read_text()) if (HERE/"alerts.json").exists() else {}
@@ -39,19 +39,8 @@ def run(storefront="us", categories=("6015",)):
     lines.append("## Snapshots"); lines += [f"- {s}" for s in snaps["snapshots"]]
     al = snaps.get("alerts") or []
     lines.append("## Mover Alerts"); lines += [f"- {a['app_id']} Δ{a['delta']} (watched={a.get('watched')})" for a in al] or ["- none"]
-    # 2) Play watchlist
+    # 2) keyword tracks
     w = _watch()
-    if w["play_packages"]:
-        lines.append("## Play Watch")
-        for pkg in w["play_packages"]:
-            try:
-                d = play_deep.track(pkg)
-                ev = d.get("events") or []
-                lines.append(f"- {pkg}: rating={d.get('rating')} events={len(ev)}")
-                for e in ev: lines.append(f"  - {e}")
-            except Exception as e:
-                lines.append(f"- {pkg}: ERR {type(e).__name__} {str(e)[:60]}")
-    # 3) keyword tracks
     if w["keywords"] and w["keyword_app"]:
         lines.append("## SERP Tracker")
         for kw in w["keywords"]:
@@ -65,14 +54,14 @@ def run(storefront="us", categories=("6015",)):
         import niche_grid
         ng = niche_grid.grid(storefront)
         rep += "\n\n# Niche grid\n" + "\n".join(
-            f"- {r['name']}: {r.get('softness','-')} ({r.get('verdict','warming')})"
+            f"- {r['name']}: {r.get('softness','-')} ({r.get('label_heuristic','warming')})"
             for r in ng["ranking"])
     except Exception as e:
         rep += f"\n[niche-grid error: {e}]"
     out = REPORTS / f"nightly_{date}.md"
     out.write_text(rep, encoding="utf-8")
-    if al or (w["play_packages"]):
-        _notify(f"WMM nightly {date}: {len(al)} mover alerts, play={len(w['play_packages'])}, serp={len(w['keywords'])}\n{rep[:1200]}")
+    if al:
+        _notify(f"WMM nightly {date}: {len(al)} mover alerts, serp={len(w['keywords'])}\n{rep[:1200]}")
     return {"report": str(out), "lines": len(lines)}
 
 if __name__ == "__main__":
@@ -80,9 +69,6 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "run"
     if cmd == "run":
         print(json.dumps(run(), indent=1))
-    elif cmd == "watch-play":
-        w = _watch(); w["play_packages"] = sorted(set(w["play_packages"]) | set(sys.argv[2:]))
-        WATCH.write_text(json.dumps(w, indent=1)); print(w["play_packages"])
     elif cmd == "watch-kw":
         w = _watch(); w["keywords"] = sorted(set(w["keywords"]) | set(sys.argv[2:-1])); w["keyword_app"] = sys.argv[-1]
         WATCH.write_text(json.dumps(w, indent=1)); print(w)

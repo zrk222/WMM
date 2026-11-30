@@ -1,6 +1,6 @@
 """dashboard.py — curves + alpha feed. Serves:
-  /            overview: sparklines for SERP ranks, Play ratings, mover alert log
-  /api/history?kind=serp|play&key=...   JSON history
+  /            overview: sparklines for SERP ranks and latest App Store page captures
+  /api/history?kind=serp&key=...   JSON history
 Stdlib only. Run: python dashboard.py [port]  -> http://127.0.0.1:9317"""
 import json, sqlite3, pathlib, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -32,14 +32,6 @@ def serp_rows():
     return c.execute("""SELECT kw, app_id, GROUP_CONCAT(rank), COUNT(*) FROM serp
         GROUP BY kw, app_id ORDER BY COUNT(*) DESC LIMIT 12""").fetchall()
 
-def play_rows():
-    c = sqlite3.connect(DB)
-    c.execute("""CREATE TABLE IF NOT EXISTS play_history(
-        ts TEXT, package TEXT, rating REAL, downloads_band TEXT,
-        updated_label TEXT, page_hash TEXT, whats_new TEXT, neighbors TEXT)""")
-    return c.execute("""SELECT package, GROUP_CONCAT(rating), COUNT(*) FROM play_history
-        GROUP BY package ORDER BY COUNT(*) DESC LIMIT 12""").fetchall()
-
 def pierce_latest(n=6):
     c = sqlite3.connect(DB)
     try:
@@ -54,10 +46,6 @@ def render():
     for kw, app, ranks, n in serp_rows():
         vals = [int(x) if x not in ("None","", None) else None for x in (ranks or "").split(",")]
         b += f"<div class=card><b>{kw}</b> <small>app {app} ({n} runs)</small><br>{spark(vals)}</div>"
-    b += "<h2>Play ratings over visits</h2>"
-    for pkg, rats, n in play_rows():
-        vals = [float(x) for x in (rats or "").split(",") if x not in ("None","",None)]
-        b += f"<div class=card><b>{pkg}</b> <small>({n} visits)</small><br>{spark(vals)}</div>"
     b += "<h2>Latest App Store web pierces</h2><table><tr><th>ts</th><th>app</th><th>payload head</th></tr>"
     for ts, app, head in pierce_latest():
         b += f"<tr><td>{ts}</td><td>{app}</td><td>{head}</td></tr>"
@@ -76,8 +64,7 @@ class H(BaseHTTPRequestHandler):
                 c = sqlite3.connect(KW)
                 rows = c.execute("SELECT ts, rank FROM serp WHERE kw=? ORDER BY ts", (key,)).fetchall()
             else:
-                c = sqlite3.connect(DB)
-                rows = c.execute("SELECT ts, rating FROM play_history WHERE package=? ORDER BY ts", (key,)).fetchall()
+                rows = []
             return self._send(json.dumps(rows).encode())
         return self._send(render().encode())
     def _send(self, raw, code=200, ctype="text/html; charset=utf-8"):
