@@ -1,6 +1,6 @@
-"""Transparent revenue/download estimator. Rank-based heuristic calibrated on
-public industry benchmarks (appfigures/sensortower methodology write-ups).
-Label ALL outputs 'modeled' — we publish the formula, unlike closed rivals."""
+"""Transparent revenue/download estimator: a rank-based heuristic with
+UNCALIBRATED constants (no benchmark data or fit is stored in this repo). Every output is
+labelled modeled and uncalibrated; do not quote the figures as facts or in marketing copy."""
 import json, math
 
 # Downloads/day at grossing rank r ≈ K * r**(-alpha); conservative defaults.
@@ -26,7 +26,8 @@ def revenue_estimate(chart_rows, price_tier_usd=9.99, rev_share=0.70,
                      "revenue_mo": round(rev*days, 2)})
     return {"model": f"downloads={DOWNLOAD_K}*rank^-{DOWNLOAD_ALPHA}; "
                      f"net=downloads*${price_tier_usd}*{rev_share}",
-            "storefront": storefront, "estimate_modeled": True, "rows": rows}
+            "storefront": storefront, "estimate_modeled": True, "calibrated": False,
+            "warning": "Uncalibrated rank power law with one flat price tier; not an actual revenue figure.", "rows": rows}
 
 if __name__ == "__main__":
     import sys

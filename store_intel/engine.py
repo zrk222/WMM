@@ -67,35 +67,37 @@ def snapshot(category, feed, storefront="us", num=50):
     return {"snapshotted": len(rows), "ts": ts}
 
 def movers(category, feed="top-grossing", storefront="us", days=30):
+    """Rank change between the OLDEST snapshot inside the window and the LATEST one.
+    delta = rank_then - rank_now, so a positive delta is a riser. Apps absent from
+    the oldest snapshot are reported as new entrants (rank_then None), apps absent
+    from the latest as exits. Needs at least two distinct snapshot times."""
     days = int(days)
     con = init_db()
-    cutoff = (datetime.datetime.utcnow()-datetime.timedelta(days=days)).isoformat(timespec="seconds")
-    def ranks(where_ts):
-        rs={}
-        for aid,rk in con.execute("""SELECT app_id, MIN(rank) FROM snapshots
-            WHERE storefront=? AND category=? AND feed=? AND ts>=?
-            GROUP BY app_id""",(storefront,category,feed,where_ts)):
-            rs[aid]=rk
-        return rs
-    old, new = ranks(cutoff), ranks("2000-01-01")
-    # newest snapshot per app
-    latest={}
-    for aid,rk in con.execute("""SELECT app_id, rank FROM snapshots s
-        WHERE storefront=? AND category=? AND feed=? AND ts=(
-          SELECT MAX(ts) FROM snapshots WHERE storefront=s.storefront AND
-          category=s.category AND feed=s.feed)""",(storefront,category,feed)):
-        latest[aid]=rk
-    names = {a:n for a,n in con.execute("""SELECT app_id, name FROM snapshots
-        WHERE storefront=? AND category=? AND feed=? GROUP BY app_id""",
-        (storefront,category,feed))}
-    out=[]
-    for aid,rk_now in latest.items():
-        rk_then = old.get(aid)
-        if rk_then and rk_then != rk_now:
-            out.append({"app_id": aid, "name": names.get(aid), "rank_then": rk_then,
-                        "rank_now": rk_now, "delta": rk_then-rk_now})
-    out.sort(key=lambda x:-abs(x["delta"]))
-    return {"window_days": days, "chart": f"{storefront}/{category}/{feed}", "movers": out[:25]}
+    cutoff = (datetime.datetime.utcnow() - datetime.timedelta(days=days)).isoformat(timespec="seconds")
+    times = [r[0] for r in con.execute(
+        "SELECT DISTINCT ts FROM snapshots WHERE storefront=? AND category=? AND feed=? AND ts>=? ORDER BY ts",
+        (storefront, category, feed, cutoff))]
+    chart = f"{storefront}/{category}/{feed}"
+    if len(times) < 2:
+        con.close()
+        return {"window_days": days, "chart": chart, "movers": [], "entrants": [], "exits": [],
+                "note": f"need at least 2 snapshots in the window, have {len(times)}"}
+    def board(ts):
+        return {aid: (rk, nm) for aid, rk, nm in con.execute(
+            "SELECT app_id, rank, name FROM snapshots WHERE storefront=? AND category=? AND feed=? AND ts=?",
+            (storefront, category, feed, ts))}
+    old, new = board(times[0]), board(times[-1])
+    con.close()
+    out = []
+    for aid, (rk_now, nm) in new.items():
+        if aid in old and old[aid][0] != rk_now:
+            out.append({"app_id": aid, "name": nm, "rank_then": old[aid][0], "rank_now": rk_now,
+                        "delta": old[aid][0] - rk_now})
+    out.sort(key=lambda x: -abs(x["delta"]))
+    entrants = [{"app_id": a, "name": v[1], "rank_now": v[0]} for a, v in new.items() if a not in old]
+    exits = [{"app_id": a, "name": v[1], "rank_then": v[0]} for a, v in old.items() if a not in new]
+    return {"window_days": days, "chart": chart, "from": times[0], "to": times[-1],
+            "movers": out[:25], "entrants": entrants[:25], "exits": exits[:25]}
 
 if __name__ == "__main__":
     import sys

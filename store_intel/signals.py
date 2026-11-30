@@ -37,7 +37,8 @@ def market(category="6015", storefront="us", feed="top-grossing"):
     old={a for (a,) in c.execute("""SELECT DISTINCT app_id FROM snapshots WHERE ts<=? AND category=? AND storefront=? AND feed=?""",(first,category,storefront,feed))}
     new={a for (a,) in c.execute("""SELECT DISTINCT app_id FROM snapshots WHERE ts>=? AND category=? AND storefront=? AND feed=?""",(last,category,storefront,feed))}
     return {"window_days":(datetime.date.fromisoformat(last[:10])-datetime.date.fromisoformat(first[:10])).days,
-            "hhi_concentration":hhi, "interpretation":"HHI>1500= Concentrated" if hhi>1500 else "HHI 500-1500= Contested" ,
+            "rank_weight_concentration_index":hhi,
+            "label":"relative index over inverse-rank weights, not market share; no concentrated/contested threshold applies; compare only to this same chart's earlier runs",
             "entrants":len(new-old),"exits":len(old-new),
             "churn_pct":round(100*len(new.symmetric_difference(old))/max(len(old|new),1),1),
             "chart_span":f"{first[:10]} .. {last[:10]}"}
@@ -73,6 +74,7 @@ def velocity(app_ids, days_back=7):
 
 # ---------- PRICE LADDER ANALYTICS ----------
 def price_insights():
+    """Needs pierce data (experimental, off by default). Labels are ad-hoc heuristics on regex-parsed prices."""
     c=_con()
     try:
         rows=c.execute("SELECT app_id, payload FROM web_pierce ORDER BY ts DESC").fetchall()
@@ -86,11 +88,11 @@ def price_insights():
         if not lad: continue
         prices=[p["price"] for p in lad]
         med=statistics.median(prices)
-        deciles=[round(q,2) for q in statistics.quantiles(prices,n=4)]
+        deciles=[round(q,2) for q in statistics.quantiles(prices,n=4)] if len(prices)>=2 else prices
         spread=round(max(prices)-min(prices),2)
         strategy="whale-ladder" if spread/max(med,0.01)>6 else "flat-menu" if spread<2 else "classic-tier"
         out.append({"app_id":aid,"n_skus":len(lad),"median":med,
-                    "quartiles":deciles,"spread":spread,"strategy":strategy,
+                    "quartiles":deciles,"spread":spread,"strategy_label_heuristic":strategy,
                     "entry_price":min(prices),"top_price":max(prices)})
     return out
 
@@ -117,7 +119,8 @@ def elasticity(category="6015", storefront="us", feed="top-grossing"):
     r=cov/(sx*sy) if sx*sy else 0
     return {"pearson_rank_vs_logratings":round(r,3),
             "beta":round(beta,2),
-            "note":"|r|>0.7: ratings strongly predict rank; spotlight-farming pays" }
+            "n":len(xs),
+            "note":f"correlation over {len(xs)} apps in one chart snapshot; not causal; rank 1 is best so a negative r means more ratings go with better rank"}
 
 def all_signals(category="6015", storefront="us"):
     m=market(category,storefront)
@@ -126,7 +129,7 @@ def all_signals(category="6015", storefront="us"):
     brief=f"""# Signal Brief {datetime.date.today()}
 ## Market structure ({category}/{storefront})
 {json.dumps(m, indent=1)}
-## Rank elasticity
+## Rank vs ratings correlation
 {json.dumps(e, indent=1)}
 ## Price ladders
 {json.dumps(p, indent=1)[:1600]}"""

@@ -45,12 +45,9 @@ TOOLS = [
  {"name":"keyword_track","description":"Record today's App Store SERP rank for a keyword+app; returns rank and history",
   "inputSchema":{"type":"object","required":["kw","app_id"],"properties":{
     "kw":{"type":"string"},"app_id":{"type":"string"},"storefront":{"type":"string","default":"us"}}}},
- {"name":"niche_softness","description":"Genre defense heatmap: HHI + churn per category, top attack targets",
+ {"name":"niche_softness","description":"Relative genre contest ranking from rank-weight concentration and churn (heuristic, not market share)",
   "inputSchema":{"type":"object","properties":{
     "storefront":{"type":"string","default":"us"}}}},
- {"name":"play_deep_track","description":"Track a Google Play package: rating, neighbors, changelog-diff alpha events",
-  "inputSchema":{"type":"object","required":["package"],"properties":{
-    "package":{"type":"string"}}}},
 ]
 
 def load_tokens():
@@ -84,7 +81,6 @@ def call_tool(name, args):
     if name=="niche_softness":
         g = _lazy("niche_grid").grid(args.get("storefront","us"))
         return {"report": g["report"], "top_defense_targets": g["ranking"][:10]}
-    if name=="play_deep_track":   return _lazy("play_deep").track(args["package"])
     return {"error": f"unknown tool {name}"}
 
 def rpc(msg):

@@ -19,15 +19,10 @@ def main(argv):
         print(json.dumps(audit.aso_audit(m["raw"]) if "raw" in m else {"error": m.get("error","lookup failed")}, indent=1))
     elif c=="pierce":   import pierce; print(json.dumps(pierce.pierce_and_store(*a), indent=1)[:1600])
     elif c=="play":     import pierce; print(json.dumps(pierce.play_scout(*a), indent=1))
-    elif c=="playdeep": import play_deep; print(json.dumps(play_deep.track(*a), indent=1)[:1400])
     elif c=="topics":   import ops_enhance; print(json.dumps(ops_enhance.mine_topics(a[0]), indent=1)[:1800])
     elif c=="track":    import ops_enhance; print(json.dumps(ops_enhance.track_keyword(a[0], a[1]), indent=1))
     elif c=="serp":     import ops_enhance; print(json.dumps(ops_enhance.kw_report(a[0]), indent=1))
     elif c=="alerts":   import ops_enhance; print(json.dumps(ops_enhance.movers_alerts(*a), indent=1))
-    elif c=="watch-play":
-        import nightly, json as j
-        w = nightly._watch(); w["play_packages"] = sorted(set(w["play_packages"]) | set(a))
-        nightly.WATCH.write_text(j.dumps(w, indent=1)); print(w["play_packages"])
     elif c=="nightly":  import nightly; print(json.dumps(nightly.run(*a), indent=1))
     elif c=="grid":     import niche_grid; print(json.dumps(niche_grid.grid(*(a or ["us"])), indent=1)[:2200])
     elif c=="market":   import signals; print(json.dumps(signals.market(*a), indent=1))
@@ -55,9 +50,9 @@ def main(argv):
 USAGE = """WMM STORE-INTEL SUITE
   intel : lookup <id> | search <term> | charts [cat feed sf n] | snap ...
           movers [cat feed sf days] | revenue app=rank... | reviews <id> | aso <id>
-  pierce: pierce <app_id> [sf] | play <package> | playdeep <package>
+  pierce: pierce <app_id> [sf] | play <package>  (pierce and play are experimental; need STORE_INTEL_EXPERIMENTAL_SCRAPE=1)
   ops   : topics <id> | track <kw> <appid> | serp <appid> | alerts [cat feed sf thr days]
-          watch-play <pkgs...> (via nightly.py) | nightly
+          nightly
   market: grid [sf] | market [cat sf] | velocity <ids...> | elastic | price | brief
   serve : serve-mcp [port=8899] | dash [port=9317] | issue <owner>"""
 

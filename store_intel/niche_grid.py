@@ -1,6 +1,7 @@
 """niche_grid.py — genre defense heatmap. Fans out signals.market() across
-major App Store categories, ranks them by contest (low HHI + high churn =
-undefended). One command: python niche_grid.py"""
+major App Store categories and ranks them by a HEURISTIC contest score (low
+rank-weight concentration + high chart churn). The score and its labels are ad-hoc and
+unvalidated: use them to order what to look at, not as a verdict. python niche_grid.py"""
 import json, pathlib, datetime, sys
 import signals
 
@@ -21,24 +22,24 @@ def grid(storefront="us", feed="top-grossing", limit=50):
                 rows.append({"category":cat,"name":name,"status":"warming",
                              "note":m["error"]}); continue
             # defense score: lower HHI + higher churn = softer target
-            defense = round((3000 - min(m["hhi_concentration"],3000))/30 +
+            defense = round((3000 - min(m["rank_weight_concentration_index"],3000))/30 +
                             m["churn_pct"], 1)
-            rows.append({"category":cat,"name":name,"hhi":m["hhi_concentration"],
+            rows.append({"category":cat,"name":name,"concentration_index":m["rank_weight_concentration_index"],
                          "churn_pct":m["churn_pct"],"entrants":m["entrants"],
                          "exits":m["exits"],"softness":defense,
-                         "verdict":"ATTACK" if defense>45 else "contested" if defense>25 else "fortified"})
+                         "label_heuristic":"look-first" if defense>45 else "middle" if defense>25 else "look-last"})
         except Exception as e:
             rows.append({"category":cat,"name":name,"error":str(e)[:50]})
     rows.sort(key=lambda r:-r.get("softness", -1))
     out=pathlib.Path(__file__).parent/"reports"; out.mkdir(exist_ok=True)
     fp=out/f"niche_grid_{datetime.date.today()}_{storefront}.md"
-    lines=["# Niche Defense Grid — "+datetime.date.today().isoformat()+f" ({storefront}/{feed})","",
-           "| Category | HHI | Churn% | Entrants | Softness | Verdict |","|---|---|---|---|---|---|"]
+    lines=["# Niche contest grid (heuristic) — "+datetime.date.today().isoformat()+f" ({storefront}/{feed})","",
+           "| Category | Concentration index | Churn% | Entrants | Heuristic score | Label (unvalidated) |","|---|---|---|---|---|---|"]
     for r in rows:
         if "error" in r or r.get("status")=="warming":
             lines.append(f"| {r['name']} | - | - | - | warming | need 2+ snapshot days |")
         else:
-            lines.append(f"| {r['name']} | {r['hhi']} | {r['churn_pct']} | {r['entrants']} | {r['softness']} | **{r['verdict']}** |")
+            lines.append(f"| {r['name']} | {r['concentration_index']} | {r['churn_pct']} | {r['entrants']} | {r['softness']} | {r['label_heuristic']} |")
     fp.write_text("\n".join(lines), encoding="utf-8")
     return {"report": str(fp), "ranking": rows}
 

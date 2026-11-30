@@ -66,7 +66,7 @@ def kw_report(app_id):
 
 # ---------- 3. MOVER ALERTS ----------
 def movers_alerts(category="6015", feed="top-grossing", storefront="us",
-                  threshold=10, days=1):
+                  threshold=10, days=2):
     mv = engine.movers(category, feed, storefront, days)["movers"]
     fired = [m for m in mv if abs(m["delta"]) >= threshold]
     cfg = json.loads(ALERTS_CFG.read_text()) if ALERTS_CFG.exists() else {"watch": [], "webhook": None}
