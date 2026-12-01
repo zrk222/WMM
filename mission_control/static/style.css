@@ -69,6 +69,8 @@
 @media(max-width:760px){.sidebar #navigation{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible;align-items:start}.sidebar #navigation>.nav-item{min-width:0;width:100%;white-space:normal;justify-content:center;text-align:center;padding:10px 6px;gap:4px}.sidebar #navigation>details{grid-column:1/-1;margin:0}.sidebar #navigation>details>summary{justify-content:center}.sidebar #navigation>details .nav-item{min-width:0;white-space:normal}}
 
 .modal-content li,.modal-content small{overflow-wrap:anywhere}.modal-content fieldset{min-width:0}
+#apple-performance-results .detail-item dd{overflow-wrap:anywhere;margin-inline-start:0}
+#campaign-scope-form input[type="datetime-local"]{min-width:0;width:100%;max-width:100%}
 
 /* Setup keeps the next task visible; optional settings retain every control. */
 .page-heading h1{font-size:28px;line-height:1.5;letter-spacing:-.5px}
@@ -115,6 +117,12 @@
 
 .campaign-review-copy { white-space: pre-wrap; overflow-wrap: anywhere; }
 .campaign-review-link { overflow-wrap: anywhere; }
+#campaign-schedule-form input[type="datetime-local"] { min-inline-size: 0; }
+@media (max-width: 380px) {
+  #campaign-schedule-form { padding-inline: 12px; }
+  #campaign-schedule-form .panel { padding-inline: 8px; }
+  #campaign-schedule-form input[type="datetime-local"] { padding-inline: 8px; }
+}
 .campaign-review-facts { display: grid; gap: 12px 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
 .campaign-review-facts dt { font-weight: 600; }
 .campaign-review-facts dd { margin: 0; overflow-wrap: anywhere; }
@@ -219,7 +227,7 @@
   --process-bg: #e5edf9;
   --process-ink: #244663;
 }
-.status:is(.queued, .pending, .waiting, .waiting_review, .awaiting_review, .needs_review, .waiting_approval, .pending_review, .waiting_for_reports, .awaiting_analysis, .scheduled, .blocked, .needs_setup, .needs_reconciliation, .unknown, .unconfirmed, .interrupted, .expired, .exhausted, .stale, .not_verified, .not_configured, .retry_wait, .cancel_requested, .recovering) {
+.status:is(.queued, .pending, .waiting, .waiting_review, .awaiting_review, .needs_review, .waiting_approval, .pending_review, .waiting_for_reports, .awaiting_analysis, .scheduled, .blocked, .needs_setup, .needs_reconciliation, .unknown, .unconfirmed, .interrupted, .expired, .exhausted, .stale, .not_verified, .not_configured, .retry_wait, .cancel_requested, .recovering, .missing, .unavailable, .inconclusive, .reconnect_required) {
   --process-bg: #f9ebce;
   --process-ink: #654609;
 }
@@ -237,6 +245,19 @@
 }
 
 /* Analytics colors indicate evidence state; every pill also names the state. */
+[aria-label="KPI gaps"] .result-table :is(th, td):first-child,
+[aria-label="KPI gaps"] .status.missing {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+@media (max-width: 480px) {
+  [aria-label="KPI gaps"] .result-table {
+    font-size: 0.875rem;
+  }
+  [aria-label="KPI gaps"] .result-table :is(th, td) {
+    padding-inline: 4px;
+  }
+}
 .analytics-status {
   --status-bg: #edf0f2;
   --status-ink: #36434b;
@@ -258,21 +279,83 @@
 .analytics-status[data-tone='attention'] { --status-bg: #f9ebce; --status-ink: #654609; }
 .analytics-status[data-tone='alert'] { --status-bg: #fbe5e2; --status-ink: #83291f; }
 
-/* Rest, press and selection are separate states; disabled controls stay flat. */
-:where(.button, .icon-button, .sidebar-add):not(:disabled):not([aria-disabled='true']) {
-  box-shadow: inset 0 1px 0 #ffffff24, 0 2px 0 #183d3433;
+/* Action colors describe intent; status pills and content surfaces stay independent. */
+:root {
+  --action-top: #28685f;
+  --action-bottom: #1d524b;
+  --action-edge: #123b35;
+  --action-focus: #245a9b;
 }
-:where(.button, .icon-button, .sidebar-add):not(:disabled):active {
-  transform: translateY(1px);
-  box-shadow: inset 0 2px 4px #17373130;
+.button {
+  background: linear-gradient(180deg, var(--action-top), var(--action-bottom));
+  box-shadow: inset 0 1px 0 #ffffff38, 0 3px 0 var(--action-edge), 0 4px 7px #142c3514;
 }
-:where(.button, .icon-button, .nav-item)[aria-pressed='true'],
-.nav-item.active { box-shadow: inset 0 2px 4px #17373126; }
-:where(.button, .icon-button):disabled,
-:where(.button, .icon-button)[aria-disabled='true'] { box-shadow: none; transform: none; }
-:where(.button, .icon-button, .nav-item) :where(svg, .action-icon) {
-  filter: drop-shadow(0 1px 1px #142d3524);
+.button.light { --action-top: #dfefa9; --action-bottom: #cbe584; --action-edge: #9cb858; }
+.button.outline, .button.secondary {
+  --action-top: #f5f8ff; --action-bottom: #e6eefb; --action-edge: #bccce4;
+  color: #274f86;
+  border: 1px solid #a9bedb;
+}
+.button.danger {
+  --action-top: #fff7f4; --action-bottom: #fbe4df; --action-edge: #d7aaa1;
+  color: #8e302d;
+  border: 1px solid #d9aba3;
+}
+.button.warning, .button.caution {
+  --action-top: #fff7e8; --action-bottom: #f5e3bd; --action-edge: #cfb073;
+  color: #68470f;
+  border: 1px solid #cfb073;
+}
+:is(.button.light, .button.outline, .button.secondary, .button.danger, .button.warning, .button.caution) {
+  background: linear-gradient(180deg, var(--action-top), var(--action-bottom));
+}
+:is(.icon-button, .sidebar-add) {
+  box-shadow: inset 0 1px 0 #ffffff36, 0 2px 0 #183d343b;
+}
+.icon-button { background: linear-gradient(180deg, #fff, #e8eff8); color: #274f86; border-color: #b5c5da; }
+.sidebar-add { background: linear-gradient(180deg, #294a54, #203d46); }
+.button.subtle, .text-button {
+  background: transparent;
+  box-shadow: none;
+  color: #274f86;
+}
+@media (hover: hover) {
+  :is(.button, .icon-button, .sidebar-add):not(:disabled):not([aria-disabled='true']):hover {
+    background-image: linear-gradient(#ffffff0d, #ffffff0d), linear-gradient(180deg, var(--action-top), var(--action-bottom));
+    transform: translateY(-1px);
+  }
+  :is(.button.subtle, .text-button):not(:disabled):hover { background: #eaf0f8; }
+  .icon-button:not(:disabled):hover { background: #e4ecf8; }
+  .sidebar-add:not(:disabled):hover { background: #294a54; }
+}
+/* These states deliberately outrank hover: a held action presses into its edge. */
+:is(.button, .icon-button, .sidebar-add, .nav-item, .text-button):not(:disabled):not([aria-disabled='true']):active {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 4px #142c3533, 0 1px 0 #183d3424;
+}
+:is(.button, .icon-button, .nav-item)[aria-pressed='true'], .nav-item.active {
+  box-shadow: inset 0 2px 4px #17373126;
+}
+:is(button, .button):focus-visible {
+  outline: 3px solid var(--action-focus);
+  outline-offset: 3px;
+}
+.sidebar :is(button, .button):focus-visible { outline-color: #d9eea2; }
+:is(button, .button):is(:disabled, [aria-disabled='true']) {
+  opacity: .6;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+  filter: grayscale(.65);
+}
+:is(.button, .icon-button, .nav-item, .sidebar-add) :where(svg, .action-icon, [aria-hidden='true']) {
+  color: inherit;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 0 #ffffff26);
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.button, .icon-button, .sidebar-add):is(:hover, :active) { transform: none; transition: none; }
+  :is(.button, .icon-button, .sidebar-add, .nav-item, .text-button):is(:hover, :active) { transform: none !important; transition: none !important; }
+}
+@media (forced-colors: active) {
+  :is(.button, .icon-button, .sidebar-add) { border: 1px solid ButtonText; box-shadow: none; }
 }

@@ -28,13 +28,14 @@ import { attributionPanel } from './attribution.mjs';
 import { briefForm } from './app-production.mjs';
 import { download, field, modal, money, percent } from './app-ui.mjs';
 import { guidedEvidenceStates } from './guided-workflow.mjs';
-import { insightsPanel } from './insights.mjs';
+import { insightsInspect, insightsPanel, insightsSetup } from './insights.mjs';
 import { installAttributionPanel } from './app-install.mjs';
 import { openRender, renderForm } from './creative-rendering.mjs';
 import { outcomeLearningPanel } from './outcome-learning.mjs';
 import { paymentResultsPanel } from './signed-payments.mjs';
 import { storekitPanel } from './storekit.mjs';
 import {
+  WMMAppleAnalytics,
   WMMCustomerWorkflow,
   WMMFunnels,
   WMMGrowthReview,
@@ -88,6 +89,7 @@ function resultsView() {
     ${study ? `<h3>${esc(study.link.study.name)}</h3><p>Saved view checked ${esc(savedWhen(study.report.as_of))}.</p>${WMMObservationalCampaign.checkpointMarkup(study.report)}` : '<p>Choose a tracked study to see the result it supports or what you need to collect next.</p>'}
     ${study ? button('Open study evidence', 'first-post-evidence') : ''}${button(study ? 'Change tracked study' : 'Choose a tracked study', 'first-post-open')}</section>`;
   return (
+    WMMAppleAnalytics.reviewPanel() +
     decision +
     kpiGapPanel() +
     launchGatePanel() +
@@ -98,7 +100,7 @@ function resultsView() {
     automationRulesPanel() +
     WMMFunnels.panel() +
     installAttributionPanel() +
-    WMMGrowthReview.panel(state) +
+    WMMGrowthReview.panel(state, WMMPageReports.statusBadge) +
     WMMSubscriptionAuthoring.panel(state) +
     WMMCustomerWorkflow.panel(state) +
     measurementIntegrityPanel() +
@@ -119,6 +121,16 @@ function growthReviewServices() {
     openExperiment,
     openJob,
     connectionSetup,
+    openOpenSEO: () => {
+      const source = state.workspace.insights?.sources?.find(
+        (item) => item.provider === 'openseo' && item.status !== 'DISCONNECTED',
+      );
+      return source ? insightsInspect(source.id) : insightsSetup('openseo');
+    },
+    openAgents: () => {
+      state.view = 'agents';
+      render();
+    },
     openAccess: () => {
       state.view = 'activity';
       render();
@@ -242,7 +254,7 @@ function experimentSelect(name, title, choices) {
   return `<label class="field" for="field-${name}">${esc(title)}<select id="field-${name}" name="${name}" required><option value="">Chooseâ€¦</option>${choices.map(([id, text]) => `<option value="${esc(id)}">${esc(text)}</option>`).join('')}</select></label>`;
 }
 
-function experimentForm() {
+function experimentForm(preset = {}) {
   const cohorts = (state.workspace.ledger || []).map((r) => [
     r.cohort.cohort_id,
     `${r.cohort.cohort_id} Â· ${r.cohort.release} Â· ${r.cohort.locale}`,
@@ -253,7 +265,7 @@ function experimentForm() {
   const fields = [
     field('name'),
     field('owner'),
-    field('hypothesis', '', 'textarea'),
+    field('hypothesis', preset.hypothesis || '', 'textarea'),
     experimentSelect('primary_metric', 'Primary outcome', [
       ['activation_rate', 'Useful activation'],
       ['paid_conversion', 'Paid conversion'],
@@ -302,7 +314,7 @@ function experimentForm() {
     );
   modal(
     'Plan an experiment',
-    `<form id="experiment-form" data-app="${esc(state.app)}"><div class="modal-content">${notice('Create both cohorts with identical release, locale, currency and dates. Acquisition must start in the future. Authentic, rights-cleared image files are verified again when registering.')}${!cohorts.length || !assets.length ? notice('Define event cohorts and review creative assets before registering this test.', 'warning') : ''}<div class="form-grid">${fields.join('')}</div><p id="sample-preview" role="status">Enter baseline, detectable effect and allocation to preview the approximate sample.</p><div class="field-error" id="form-error" role="alert"></div></div><div class="modal-actions"><button type="submit" class="button">Register immutable test</button></div></form>`,
+    `<form id="experiment-form" data-app="${esc(state.app)}"><div class="modal-content">${preset.hypothesis ? notice('Suggested hypothesis only. Set the real baseline and cohorts before registering this experiment.') : ''}${notice('Create both cohorts with identical release, locale, currency and dates. Acquisition must start in the future. Authentic, rights-cleared image files are verified again when registering.')}${!cohorts.length || !assets.length ? notice('Define event cohorts and review creative assets before registering this test.', 'warning') : ''}<div class="form-grid">${fields.join('')}</div><p id="sample-preview" role="status">Enter baseline, detectable effect and allocation to preview the approximate sample.</p><div class="field-error" id="form-error" role="alert"></div></div><div class="modal-actions"><button type="submit" class="button">Register immutable test</button></div></form>`,
     'EXPERIMENT PLANNING',
   );
 }
