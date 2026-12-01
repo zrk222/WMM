@@ -4,8 +4,9 @@ import copy
 import time
 import unittest
 from unittest.mock import patch
+
+from mission_control.benchmark_context import benchmark_record, compare_benchmark, numeric, observed_record, scope_data
 from mission_control.common import Invalid
-from mission_control.benchmark_context import benchmark_record, observed_record, compare_benchmark, numeric, scope_data
 
 AS_OF = "2026-10-22T12:00:00+00:00"
 

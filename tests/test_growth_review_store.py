@@ -1,36 +1,37 @@
 """Real SQLite history, optimistic app scope, immutable notes and source freshness."""
 
 import copy
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
 import tempfile
 import unittest
+from datetime import datetime
+from pathlib import Path
 from unittest.mock import patch
+
 from mission_control.common import Invalid, canonical
 from mission_control.db import connection
-from mission_control.store import Store
-from mission_control.growth_review_store import (
-    GrowthReviews,
-    history,
-    target_entry,
-    decoded,
-    freeze_comparison,
-    current_readout,
-    replay_comparison,
-)
 from mission_control.growth_review_contract import (
-    context_of,
-    entry_hash,
-    entry_data,
-    scoped_source_data,
-    note_data,
+    MAX_ENTRIES,
     comparison_data,
     comparison_readout,
+    context_of,
+    entry_data,
+    entry_hash,
     entry_readout,
-    MAX_ENTRIES,
+    note_data,
+    scoped_source_data,
 )
-from tests.test_benchmark_ads import saved_report, SEGMENT
+from mission_control.growth_review_store import (
+    GrowthReviews,
+    current_readout,
+    decoded,
+    freeze_comparison,
+    history,
+    replay_comparison,
+    target_entry,
+)
+from mission_control.store import Store
 from tests.test_aso_validation import listing
+from tests.test_benchmark_ads import SEGMENT, saved_report
 from tests.test_benchmark_context import records
 
 
@@ -100,6 +101,7 @@ class GrowthReviewStoreTests(unittest.TestCase):
     def test_fresh_readout_retains_original_listing_and_expired_reference(self):
         row = self.work.save("sample-one", self.body)
         ref, _ = records()
+        ref = dict(ref, expires_at="2026-12-01T00:00:00+00:00")
         self.work.save(
             "sample-one",
             dict(
