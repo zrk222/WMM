@@ -106,6 +106,7 @@ tests/goal_journey.test.cjs
 tests/goal_readiness_ui.test.cjs
 tests/growth_review.test.cjs
 tests/managed_media.test.cjs
+tests/market_rank_ui.test.cjs
 tests/measured_post.test.cjs
 tests/measurement_results_ui.test.cjs
 tests/mmp_import_model.test.mjs
