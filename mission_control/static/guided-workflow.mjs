@@ -32,7 +32,12 @@ import { pmfOpen } from './pmf-workflow.mjs';
 import { publicStoreOpen } from './public-store-readback.mjs';
 import { rankingPanel } from './creative-ranking.mjs';
 import { renderForm } from './creative-rendering.mjs';
-import { WMMAgentControl, WMMCompleteAutomation, WMMPageReports } from './feature-apis.mjs';
+import {
+  WMMAgentControl,
+  WMMAppleAnalytics,
+  WMMCompleteAutomation,
+  WMMPageReports,
+} from './feature-apis.mjs';
 ('use strict');
 
 function guidedButton(tool, cls = 'outline') {
@@ -95,6 +100,47 @@ const WMMExceptionGuidance = (() => {
       action: 'Open the saved reviews to try again.',
       tool: 'rule-reviews',
     },
+    CAMPAIGN_SCHEDULE_NEEDS_RECONCILIATION: {
+      headline: 'Check whether scheduled work went live',
+    },
+    CAMPAIGN_SCHEDULE_APPROVAL_EXPIRED: {
+      headline: 'Schedule approval expired',
+    },
+    CAMPAIGN_SCHEDULE_APPROVAL_INACTIVE: {
+      headline: 'Schedule approval is off',
+    },
+    CAMPAIGN_SCHEDULE_NEEDS_REPAIR: {
+      headline: 'Saved schedule needs review',
+    },
+    CAMPAIGN_SCHEDULE_BLOCKED: {
+      headline: 'Scheduled work needs attention',
+    },
+    CAMPAIGN_MONITOR_NEEDS_RECONCILIATION: {
+      headline: 'Check the last monitoring result',
+    },
+    CAMPAIGN_MONITOR_APPROVAL_EXPIRED: {
+      headline: 'Monitoring approval expired',
+    },
+    CAMPAIGN_MONITOR_ALLOWANCE_USED: {
+      headline: 'Monitoring allowance used',
+    },
+    CAMPAIGN_MONITOR_PAUSE_UNAVAILABLE: {
+      headline: 'Protective pause is unavailable',
+    },
+    CAMPAIGN_MONITOR_APPROVAL_NEEDS_REVIEW: {
+      headline: 'Monitoring approval needs review',
+    },
+    CAMPAIGN_MONITOR_EVIDENCE_NEEDS_REPAIR: {
+      headline: 'Saved monitor needs review',
+    },
+    APPLE_CAMPAIGN_FILE_AVAILABLE: {
+      headline: 'Apple lists a daily download report',
+      tool: 'apple-analytics',
+    },
+    APPLE_REPORT_SETUP_REQUIRED: {
+      headline: 'Apple reporting needs setup',
+      tool: 'apple-analytics',
+    },
     WAITING_FOR_REPORTS: {
       headline: 'Report rows are not available yet',
       reason:
@@ -123,20 +169,68 @@ const WMMExceptionGuidance = (() => {
     'owner',
     'apple-analytics',
   ]);
-  function repairButton(tool) {
+  const urgentStates = new Set([
+    'UNKNOWN',
+    'CANCEL_REQUESTED',
+    'CAMPAIGN_SCHEDULE_NEEDS_RECONCILIATION',
+    'CAMPAIGN_MONITOR_NEEDS_RECONCILIATION',
+    'CAMPAIGN_MONITOR_PAUSE_UNAVAILABLE',
+  ]);
+  function repairButton(tool, batchId, monitorId, status) {
+    if (tool === 'apple-analytics' && status === 'WAITING_FOR_REPORTS') {
+      const app = state.workspace?.app;
+      if (!app || app.id !== state.app) return '';
+      return button(
+        'Review Apple report availability',
+        'goal-apple-report-availability',
+        `data-app="${esc(app.id)}" data-version="${esc(app.version)}"`,
+      );
+    }
+    if (batchId)
+      return button(
+        'Review this scheduled batch',
+        'campaign-schedule-status',
+        `data-batch="${esc(batchId)}"`,
+      );
+    if (monitorId)
+      return button(
+        'Review this saved monitor',
+        'campaign-monitor-status',
+        `data-id="${esc(monitorId)}"`,
+      );
     if (tool === 'apple-analytics') return button('Review Apple analytics', 'apple-analytics-open');
     if (tool === 'rule-reviews')
       return button('Review scheduled rules', 'goal-repair', 'data-tool="rule-reviews"');
     return button(`Open ${tool} controls`, 'goal-repair', `data-tool="${esc(tool)}"`);
   }
+  const savedId = (value) =>
+    typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value)
+      ? value
+      : null;
   function normalize(row) {
     if (!row || typeof row !== 'object') return null;
     const status = String(row.state || row.status || '').toUpperCase();
-    const definition = definitions[status] || {
+    const batchId =
+      status.startsWith('CAMPAIGN_SCHEDULE_') &&
+      Object.hasOwn(definitions, status) &&
+      row.repair_route === 'campaign-schedule'
+        ? savedId(row.batch_id)
+        : null;
+    const monitorId =
+      status.startsWith('CAMPAIGN_MONITOR_') &&
+      Object.hasOwn(definitions, status) &&
+      row.repair_route === 'campaign-monitor'
+        ? savedId(row.monitor_id)
+        : null;
+    const fallback = {
       headline: 'Work needs review',
       reason: 'WMM received a state it cannot safely classify.',
       action: 'Open the saved evidence and review the current scope.',
       tool: 'agreement',
+    };
+    const definition = {
+      ...fallback,
+      ...(Object.hasOwn(definitions, status) ? definitions[status] : {}),
     };
     const refs = Array.isArray(row.evidence_refs)
       ? row.evidence_refs.filter((v) => typeof v === 'string')
@@ -144,26 +238,62 @@ const WMMExceptionGuidance = (() => {
         ? [row.evidence_ref]
         : [];
     const tool =
-      definition.tool !== 'rule-reviews' && allowedTools.has(row.repair_route)
+      definition.tool !== 'rule-reviews' &&
+      allowedTools.has(row.repair_route) &&
+      (status !== 'WAITING_FOR_REPORTS' ||
+        row.repair_route !== 'apple-analytics' ||
+        row.source === 'App Store Connect')
         ? row.repair_route
         : definition.tool;
     return {
       status,
+      attention: urgentStates.has(status)
+        ? 'urgent'
+        : status === 'WAITING_FOR_REPORTS' &&
+            row.source === 'App Store Connect' &&
+            row.repair_route === 'apple-analytics' &&
+            row.monitoring === true
+          ? 'monitoring'
+          : 'review',
       headline: definition.headline,
       reason: typeof row.reason === 'string' ? row.reason : definition.reason,
       action: typeof row.next_action === 'string' ? row.next_action : definition.action,
       tool,
+      batchId,
+      monitorId,
       evidence_refs: refs,
       source: typeof row.source === 'string' ? row.source : null,
       observed_at: typeof row.observed_at === 'string' ? row.observed_at : null,
       next_due: typeof row.next_due === 'string' ? row.next_due : null,
     };
   }
+  function card(c) {
+    const kind = {
+      urgent: ['failed', 'Review first'],
+      review: ['needs_review', 'Needs review'],
+      monitoring: ['checking', 'Monitoring'],
+    }[c.attention];
+    return `<article class="panel guided-exception" data-exception-state="${esc(c.status)}"><span class="status ${kind[0]}">${kind[1]}</span><h3>${esc(c.headline)}</h3><p>${esc(c.reason)}</p><p><strong>Next:</strong> ${esc(c.action)}</p>${c.observed_at || c.next_due ? `<p><small>${c.observed_at ? `Observed: ${esc(c.observed_at)}` : ''}${c.next_due ? `${c.observed_at ? ' · ' : ''}next due ${esc(c.next_due)}` : ''}</small></p>` : ''}${c.evidence_refs.length ? `<p><small>Evidence: ${c.evidence_refs.map(esc).join(', ')}</small></p>` : ''}${c.source ? `<p><small>Source: ${esc(c.source)}</small></p>` : ''}${repairButton(c.tool, c.batchId, c.monitorId, c.status)}</article>`;
+  }
+
   function panel(rows) {
     if (!Array.isArray(rows) || !rows.length) return '';
     const cards = rows.map(normalize).filter(Boolean);
     if (!cards.length) return '';
-    return `<section class="panel" aria-label="Workflow exceptions"><h2>Workflow updates</h2><p>See what WMM observed and what to do next.</p><div class="guided-exceptions">${cards.map((c) => `<article class="panel guided-exception" data-exception-state="${esc(c.status)}"><h3>${esc(c.headline)}</h3><p>${esc(c.reason)}</p><p><strong>Next:</strong> ${esc(c.action)}</p>${c.observed_at || c.next_due ? `<p><small>${c.observed_at ? `Observed: ${esc(c.observed_at)}` : ''}${c.next_due ? `${c.observed_at ? ' · ' : ''}next due ${esc(c.next_due)}` : ''}</small></p>` : ''}${c.evidence_refs.length ? `<p><small>Evidence: ${c.evidence_refs.map(esc).join(', ')}</small></p>` : ''}${c.source ? `<p><small>Source: ${esc(c.source)}</small></p>` : ''}${repairButton(c.tool)}</article>`).join('')}</div></section>`;
+    const urgent = cards.filter((c) => c.attention === 'urgent');
+    const ordinary = cards.filter((c) => c.attention === 'review');
+    const monitoring = cards.filter((c) => c.attention === 'monitoring');
+    const review = [...urgent, ...ordinary];
+    const grid = (items) => `<div class="guided-exceptions">${items.map(card).join('')}</div>`;
+    const waiting = monitoring.length
+      ? review.length
+        ? `<details><summary>Monitoring · ${monitoring.length}</summary>${grid(monitoring)}</details>`
+        : grid(monitoring)
+      : '';
+    const summary = review.length
+      ? `${review.length === 1 ? '1 item needs review.' : `${review.length} items need review.`} Start with the first item.`
+      : 'Monitoring only. Check the saved observations and next scheduled time.';
+    return `<section class="panel" aria-label="Workflow exceptions"><h2>Workflow updates</h2><p>${summary}</p>${review.length ? grid(review) : ''}${waiting}</section>`;
   }
   return { normalize, panel, definitions };
 })();
@@ -360,6 +490,11 @@ const WMMGoalJourney = (() => {
       next: 'Add a research reference',
       view: 'research',
       need: 'Research references and authentic app facts',
+      readiness: {
+        label: 'Check your research sources',
+        view: 'evidence',
+        anchor: '#creative-source-library-heading',
+      },
     },
     creative: {
       title: 'Produce or revise a video',
@@ -369,6 +504,11 @@ const WMMGoalJourney = (() => {
       next: 'Open creative production',
       view: 'research',
       need: 'Approved brief, cleared media and production tools',
+      readiness: {
+        label: 'Check video tools',
+        view: 'research',
+        anchor: '#creative-rendering-heading',
+      },
     },
     campaign: {
       title: 'Run an approved campaign',
@@ -386,6 +526,11 @@ const WMMGoalJourney = (() => {
       next: 'Review measurement evidence',
       view: 'results',
       need: 'Your analytics connection or an actual results import',
+      readiness: {
+        label: 'Check what you can measure',
+        view: 'results',
+        anchor: '#analytics-overview-heading',
+      },
     },
   });
   const key = (app) => 'wmm-goal-choice:' + app;
@@ -422,13 +567,28 @@ const WMMGoalJourney = (() => {
     if (account.status === 'CONNECTED_READ_TESTED') return 'Read check recorded';
     return 'Check connection';
   }
+  function applePath(workspace, goal) {
+    const app = workspace?.app;
+    if (
+      !['campaign', 'measurement'].includes(goal) ||
+      typeof app?.data?.store_app_id !== 'string' ||
+      !/^[0-9]{1,30}$/.test(app.data.store_app_id)
+    )
+      return null;
+    const hasSavedPage = (workspace.social_access?.accounts || []).some(
+      (account) =>
+        account.provider === 'facebook' && savedConnectionStatus(account) === 'Read check recorded',
+    );
+    return { hasSavedPage };
+  }
   function model(workspace, id) {
     const goal = choices[fixed(id)];
     return {
       app_id: workspace.app.id,
       version: workspace.app.version,
       objective: workspace.app.data.job || '',
-      goal: goal ? { id, ...goal } : null,
+      goal: goal ? { id, ...goal, next: nextLabel(workspace, id) } : null,
+      apple: applePath(workspace, id),
       accounts: (workspace.social_access?.accounts || [])
         .filter((a) => Object.hasOwn(channels, a.provider))
         .map((a) => ({
@@ -438,6 +598,11 @@ const WMMGoalJourney = (() => {
         })),
       classification: 'PRESENTATION_ONLY_NO_AUTHORITY',
     };
+  }
+  function nextLabel(workspace, id) {
+    return id === 'research' && workspace.references?.length
+      ? 'Review your saved reference'
+      : choices[id].next;
   }
   function view(workspace, id, html) {
     const m = model(workspace, id),
@@ -471,8 +636,13 @@ const WMMGoalJourney = (() => {
       g?.id === 'campaign'
         ? '<p>For one organic post, set up measurement before you publish. Your app website, tagged link and measurement source belong to this app.</p><button type="button" class="button outline" data-action="observational-campaign-open">Plan a tracked organic post</button>'
         : '';
+    const appleButton = (mode, label) =>
+      `<button type="button" class="button outline" data-action="goal-next" data-goal="${g.id}" data-mode="${mode}" data-app="${html(m.app_id)}" data-version="${m.version}">${label}</button>`;
+    const apple = m.apple
+      ? `<section aria-label="App Store campaign downloads"><h3>App Store campaign downloads</h3><p>Use this app’s Apple campaign link and check its report access. Missing counts stay unknown.${g.id === 'campaign' ? ' Then review one organic Facebook post with no media spend.' : ''}</p><div class="toolbar">${appleButton('apple-analytics', 'Review Apple download tracking')}${g.id === 'campaign' ? appleButton('apple-facebook', m.apple.hasSavedPage ? 'Review Facebook campaign scope' : 'Connect Facebook for this app') : ''}</div></section>`
+      : '';
     const next = g
-      ? `<section class="panel" aria-label="Your selected goal"><h2>${html(g.title)}</h2><p>${html(g.description)}</p><p><strong>Bring:</strong> ${html(g.need)}.</p>${accounts}<p>Account setup is not execution approval. Existing workflow and campaign checks still apply.</p><div class="toolbar"><button type="button" class="button" data-action="goal-next" data-goal="${g.id}" data-app="${html(m.app_id)}" data-version="${m.version}">${html(g.next)}</button><button type="button" class="button outline" data-action="goal-readiness">Check connections for this goal</button><button type="button" class="button outline" data-view="agents">Connect your agent</button></div>${tracking}</section>`
+      ? `<section class="panel" aria-label="Your selected goal"><h2>${html(g.title)}</h2><p>${html(g.description)}</p><p><strong>Bring:</strong> ${html(g.need)}.</p>${accounts}<p>Account setup is not execution approval. Existing workflow and campaign checks still apply.</p><div class="toolbar"><button type="button" class="button" data-action="goal-next" data-goal="${g.id}" data-app="${html(m.app_id)}" data-version="${m.version}">${html(g.next)}</button><button type="button" class="button outline" data-action="goal-readiness">${html(g.readiness?.label || 'Check connections for this goal')}</button><button type="button" class="button outline" data-view="agents">Connect your agent</button></div>${g.readiness ? '<details><summary>Advanced readiness options</summary><p>Check specific agent permissions and connections only if you want WMM to manage the work.</p><button type="button" class="button outline" data-action="goal-readiness" data-mode="managed">Check managed automation</button></details>' : ''}${apple}${tracking}</section>`
       : '<p>Choose one goal to see the relevant tools. This selection starts no work and grants no permission.</p>';
     return `<section class="panel" aria-label="Choose your marketing goal" id="goal-journey"><h2>What would you like to accomplish?</h2><p>Start with one useful result. Your agent and you use the same saved app facts, tools and approval checks.</p><p><strong>Your app purpose:</strong> ${html(m.objective || 'Add the problem your app solves in App setup.')}</p><div class="goal-choice-grid" role="group" aria-label="Marketing goals">${cards}</div><p id="goal-message" role="status" aria-live="polite"></p></section>${next}`;
   }
@@ -483,7 +653,7 @@ const WMMGoalJourney = (() => {
       return null;
     }
   }
-  return { read, save, model, view, choices, browserStorage };
+  return { read, save, model, view, choices, browserStorage, applePath, nextLabel };
 })();
 
 function goalProofIllustration() {
@@ -512,13 +682,20 @@ function goalProofIllustration() {
  </figure>`;
 }
 
+function completedSamplePanel() {
+  return `<details class="panel" id="goal-completed-example"><summary>See a completed example · fictional</summary><h2>Pantry Planner: test a clearer promise</h2><p>This example uses invented data. It is separate from your app and starts no work.</p><dl><dt>Question</dt><dd>Does showing a five-minute meal plan increase first recipe saves?</dd><dt>Evidence and result</dt><dd>2 of 40 eligible users saved a recipe in each group during a seven-day test. The observed difference was zero; the sample is too small to draw a conclusion.</dd><dt>Decision</dt><dd>Collect more eligible users before changing the message. Keep the same definition of a first recipe save.</dd></dl></details>`;
+}
+
 function startHerePanel() {
   const missing = WMMCampaignPlan.missingInputs(state.workspace?.app?.data);
   const exceptions = state.workspace?.workflow?.exceptions || [];
-  const primary = missing.length
-    ? button('Finish app setup', 'edit-app')
-    : button('Build your campaign plan', 'campaign-plan-open');
-  return `<section class="panel goal-proof-layout" aria-label="Start your first experiment"><div><p class="eyebrow">ONE APP. ONE QUESTION. YOUR NEXT DECISION.</p><h2>Turn your app question into a plan you can review.</h2><p>Your agent can research, prepare creative and carry approved marketing work forward here. Keep the plan, sources and missing evidence together before deciding what to run.</p><p>${missing.length ? `Add ${esc(missing.join(', '))} to prepare a useful plan for this app.` : 'Start with your saved app facts, channel and outcome. Review the plan before anything runs.'}</p><div class="toolbar">${primary}${button('Open your first packet', 'automatic-goal-open', WMMGoalPacket.attributes(WMMGoalPacket.model()))}${button('Start the guided path', 'first-post-open')}</div><p><strong>What you leave with:</strong> one reviewable plan, its sources and a clear next step. A prepared packet is not a published campaign.</p><p class="description">After approved work runs, inspect its receipts and available measurements. Choose what to continue, revise or stop. Missing measurements stay unknown; growth and time savings are not guaranteed. You still approve what goes live.</p>${exceptions.length ? `<p class="description">${exceptions.length} saved item${exceptions.length === 1 ? '' : 's'} need attention. <button type="button" class="button outline" data-view="workflow">Review workflow</button></p>` : ''}<details><summary>More options</summary><div class="toolbar">${button('What should I do next?', 'next-answer')}${button('Measure one organic post', 'observational-campaign-open')}</div><p class="description">Each path keeps its own approval. Nothing publishes or spends on its own.</p></details></div>${goalProofIllustration()}</section>`;
+  const primary = button(
+    'Open your first packet',
+    'automatic-goal-open',
+    WMMGoalPacket.attributes(WMMGoalPacket.model()),
+    '',
+  );
+  return `<section class="panel goal-proof-layout" aria-label="Start your first experiment"><div><p class="eyebrow">ONE APP. ONE QUESTION. YOUR NEXT DECISION.</p><h2>Turn your app question into a plan you can review.</h2><p>Your agent can research, prepare creative and carry approved marketing work forward here.</p><p>${missing.length ? `Add ${esc(missing.join(', '))} to prepare a useful plan for this app.` : 'Choose a goal below, then open your first packet. No provider sign-in is needed.'}</p><div class="toolbar" aria-label="Start here">${primary}</div><p><strong>What you leave with:</strong> one reviewable plan, its sources and a clear next step. An empty packet shows what to collect; it contains no completed research or measured result. A prepared packet is not a published campaign.</p><p class="description">After approved work runs, inspect its receipts and available measurements. Missing measurements stay unknown; growth and time savings are not guaranteed. You still approve what goes live.</p><details><summary>More options</summary><div class="toolbar">${missing.length ? button('Finish app setup', 'edit-app') : button('Build your campaign plan', 'campaign-plan-open')}${button('Start the guided path', 'first-post-open')}${button('What should I do next?', 'next-answer')}${button('Measure one organic post', 'observational-campaign-open')}</div>${exceptions.length ? `<p class="description">${exceptions.length} saved workflow update${exceptions.length === 1 ? '' : 's'}. <button type="button" class="button outline" data-view="workflow">Review workflow</button></p>` : ''}<p class="description">Each path keeps its own approval. Nothing publishes or spends on its own.</p></details></div>${goalProofIllustration()}</section>`;
 }
 
 function launchStatusPanel(workspace) {
@@ -638,6 +815,7 @@ function goalOverview() {
       : WMMGoalJourney.read(WMMGoalJourney.browserStorage(), state.app);
   return (
     heading('Set your goal', 'Choose one outcome. Watch the work. Review what happened.') +
+    completedSamplePanel() +
     startHerePanel() +
     launchStatusPanel(state.workspace) +
     WMMGoalJourney.view(state.workspace, id, esc) +
@@ -648,8 +826,26 @@ function goalOverview() {
 }
 
 function goalAction(node) {
+  if (node.dataset.action === 'goal-apple-report-availability') {
+    const workspace = state.workspace;
+    if (
+      node.isConnected !== true ||
+      !state.app ||
+      workspace?.app?.id !== state.app ||
+      node.dataset.app !== state.app ||
+      node.dataset.version !== String(workspace.app.version) ||
+      !workspace.workflow?.exceptions?.some(
+        (row) =>
+          row.state === 'WAITING_FOR_REPORTS' &&
+          row.source === 'App Store Connect' &&
+          row.repair_route === 'apple-analytics',
+      )
+    )
+      return;
+    return guidedNavigate('connections', '#apple-report-availability-heading');
+  }
   if (node.dataset.action === 'goal-agreement') return WMMAgreement.open();
-  if (node.dataset.action === 'goal-readiness') return WMMGoalReadiness.open();
+  if (node.dataset.action === 'goal-readiness') return WMMGoalReadiness.open(node.dataset.mode);
   if (node.dataset.action === 'goal-repair') return WMMGoalReadiness.repair(node.dataset.tool);
   if (
     node.dataset.app !== state.app ||
@@ -673,9 +869,22 @@ function goalAction(node) {
     return;
   }
   if (node.dataset.action !== 'goal-next') throw new Error('Unknown goal action.');
+  if (node.dataset.mode) {
+    const apple = WMMGoalJourney.applePath(state.workspace, id);
+    if (apple && node.dataset.mode === 'apple-analytics')
+      return WMMAppleAnalytics.open(growthReviewServices());
+    if (apple && id === 'campaign' && node.dataset.mode === 'apple-facebook')
+      return apple.hasSavedPage
+        ? campaignOpen(node)
+        : guidedNavigate('connections', '#social-heading');
+    throw new Error('Choose an available App Store setup action for this app.');
+  }
   if (id === 'campaign') return guidedNavigate('connections');
   if (id === 'creative') return guidedNavigate('research');
-  if (id === 'research') return guidedOpenTool('sources');
+  if (id === 'research')
+    return state.workspace.references?.length
+      ? guidedNavigate('evidence', '#creative-source-library-heading')
+      : guidedOpenTool('sources');
   return guidedNavigate('results');
 }
 
@@ -944,9 +1153,13 @@ const WMMGoalReadiness = (() => {
       '</p></details>'
     );
   }
-  function open() {
+  function open(mode = 'goal') {
+    if (!state.app || state.workspace?.app?.id !== state.app)
+      throw new Error('Wait for the selected app to finish loading, then check again.');
     const saved = snapshot();
     if (!presets[saved.goal]) throw new Error('Choose a goal first.');
+    const route = WMMGoalJourney.choices[saved.goal].readiness;
+    if (route && mode !== 'managed') return guidedNavigate(route.view, route.anchor);
     if (!owner()) {
       modal(
         'Connect your accounts',
@@ -956,10 +1169,28 @@ const WMMGoalReadiness = (() => {
       );
       return;
     }
+    const campaign = saved.goal === 'campaign';
     modal(
-      'Choose your agent setup',
-      '<div id="goal-readiness-mode" class="modal-content"><p>Keep using your agent’s own model, or check setup for WMM-managed work. This step starts no work and grants no permission. Review exact permissions in the separate approval controls.</p><div class="toolbar">' +
-        button('Use my personal agent', 'goal-repair', 'data-tool="external-agent"', 'primary') +
+      campaign ? 'Check campaign connections' : 'Choose your agent setup',
+      '<div id="goal-readiness-mode" class="modal-content"><p>' +
+        (campaign
+          ? 'To schedule approved posts or promotions, start with the Facebook Page and optional Meta ad account for this app. You can also check setup for an assistant.'
+          : 'Keep using your agent’s own model, or check setup for WMM-managed work.') +
+        ' This step starts no work and grants no permission.</p><div class="toolbar">' +
+        (campaign
+          ? button(
+              'Check Facebook and Meta accounts',
+              'goal-repair',
+              'data-tool="campaign-accounts"',
+              'primary',
+            )
+          : '') +
+        button(
+          'Use my personal agent',
+          'goal-repair',
+          'data-tool="external-agent"',
+          campaign ? 'outline' : 'primary',
+        ) +
         button(
           'Check WMM-managed setup',
           'goal-repair',
@@ -1071,11 +1302,16 @@ const WMMGoalReadiness = (() => {
     }
   }
   function repair(tool) {
-    if (['external-agent', 'standing-readiness'].includes(tool)) {
+    if (['campaign-accounts', 'external-agent', 'standing-readiness'].includes(tool)) {
       const t = active;
       if (!t || !valid(t) || !owner())
         throw new Error('Reopen setup for the current app and goal.');
       active = null;
+      if (tool === 'campaign-accounts') {
+        if (t.scope.goal !== 'campaign')
+          throw new Error('Choose the campaign goal to check these accounts.');
+        return guidedNavigate('connections', '#social-heading');
+      }
       if (tool === 'external-agent')
         return WMMAgentControl.action(
           { dataset: { action: 'control-grants' } },
@@ -1431,6 +1667,18 @@ const WMMAgreement = (() => {
       (a.max_calls ?? 'Unavailable')
     );
   }
+  function campaignActionNotes(approval) {
+    const actions = [];
+    if (approval?.max_posts > 0)
+      actions.push('Publish approved text or link posts to the selected Facebook Page.');
+    if (approval?.ad_account_id && approval.max_campaigns > 0)
+      actions.push('Launch a bounded Meta campaign promoting an already verified Page post.');
+    return [
+      ...actions,
+      ...(actions.length ? [] : ['This scope includes no publication or paid launch.']),
+      'Automatic publication uses exact approved batches only. Automatic publication of new variants is disabled.',
+    ];
+  }
   function scheduledMarkup(item, approval) {
     const currency = approval?.currency || 'Unknown';
     const paid = item.operation === 'campaign.ad-launch',
@@ -1539,6 +1787,7 @@ const WMMAgreement = (() => {
       'Campaign ' + c.id + ' ' + c.effective_status,
       campaignDestinations(a),
       campaignLimits(c),
+      ...campaignActionNotes(a),
       'Per-campaign media cap ' +
         (a.max_campaign_minor ?? 'Unavailable') +
         ' minor ' +
@@ -1624,7 +1873,11 @@ const WMMAgreement = (() => {
           esc(campaignDestinations(c.approval)) +
           '</p><p>' +
           esc(campaignLimits(c)) +
-          '</p><p>Per-campaign media cap ' +
+          '</p><h4>Work covered by this scope</h4><ul>' +
+          campaignActionNotes(c.approval)
+            .map((note) => '<li>' + esc(note) + '</li>')
+            .join('') +
+          '</ul><p>Per-campaign media cap ' +
           esc(c.approval.max_campaign_minor ?? 'Unavailable') +
           ' minor ' +
           esc(c.approval.currency) +
@@ -1750,6 +2003,7 @@ const WMMAgreement = (() => {
       ...base,
       title: 'Combined automation agreement',
       purpose: 'Review selected independent scope identities, states and resource allowances.',
+      next_step: guidance(s).next,
       metrics: [
         {
           label: 'Selected scope families',
@@ -1789,7 +2043,10 @@ const WMMAgreement = (() => {
   }
   function report() {
     if (!active?.data || !valid(active)) throw new Error('Reload the current agreement first.');
-    return WMMPageReports.openReport(reportModel(active.data, WMMPageReports.model(state)), window);
+    return WMMPageReports.openReport(
+      reportModel(active.data, WMMPageReports.appReportModel(state)),
+      window,
+    );
   }
   return { open, submit, selection, guidance, markup, reportModel, report };
 })();

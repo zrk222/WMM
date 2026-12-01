@@ -22,9 +22,10 @@ from .device_signin import DeviceSignIns
 from .http_types import AppVersionRow, DesktopProof, DomainPost, JsonObject, Webhook, WorkerHealthHook
 from .operation_outcome import EffectUncertain
 from .operator_identity import AutomationOwnerSession, Identities, local_owner_session
+from .owner_domain_routes import owner_domain_post as resolve_owner_domain_post
 from .service import Service
 from .store import Store
-from .worker import Runner
+from .worker import Runner, queue_app_job
 
 STATIC = Path(__file__).resolve().parent / "static"
 
@@ -49,28 +50,7 @@ def media_range(value: str, size: int) -> tuple[int, int]:
 
 def owner_domain_post(parts: list[str]) -> DomainPost | None:
     """Resolve only fixed private domain modules, retaining lazy imports."""
-    if len(parts) < 4 or parts[:2] != ["api", "apps"]:
-        return None
-    module = {
-        "drive": "drive_http",
-        "media": "managed_media_http",
-        "funnels": "funnel_http",
-        "discovery": "discovery_http",
-        "organic-video": "organic_video_http",
-        "packaging": "packaging_http",
-        "campaigns": "campaign_http",
-        "campaign-monitor": "campaign_monitor_http",
-        "campaign-owner-reports": "campaign_owner_reports",
-        "apple-analytics": "apple_metrics_http",
-        "onesignal": "onesignal_setup_http",
-        "authority-expiry": "authority_expiry_http",
-        "observational-campaign": "observational_campaign_http",
-    }.get(parts[3])
-    if module is None:
-        return None
-    from importlib import import_module
-
-    return cast(DomainPost, import_module("." + module, __package__).post)
+    return resolve_owner_domain_post(parts)
 
 
 class Server(ThreadingHTTPServer):
@@ -335,6 +315,7 @@ class Handler(BaseHTTPRequestHandler):
             "/social-callback.js",
             "/agent-access.mjs",
             "/insights.mjs",
+            "/openseo-scope.mjs",
             "/storekit.mjs",
             "/attribution.mjs",
             "/analytics-inventory.mjs",
@@ -991,11 +972,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def post_app(self, parts: list[str], data: JsonObject) -> object:
         """Dispatch only registered app-scoped write actions."""
-        service = self.server.service
+        server, service = self.server, self.server.service
         if parts[3] == "social-access":
             from .social_http import post as social_post
 
-            return self.send(200, social_post(service.store, parts[2], parts[4:], data, self.server.server_port))
+            return self.send(200, social_post(service.store, parts[2:], data, server.server_port, server.runtime_mode))
         if parts[3] == "agent-access":
             return self.send(200, self.agent_access(parts[2], parts[4:], data))
         app_id, action = parts[2:4]
@@ -1068,7 +1049,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.save_owner_asset(parts, app_id, data, lambda: service.evidence(app_id, data))
         routes = {
             "records": lambda: service.evidence(app_id, data),
-            "jobs": lambda: service.queue(app_id, data),
+            "jobs": lambda: queue_app_job(self, parts, data),
             "reviews": lambda: service.prepare_review(app_id, data),
             "cohorts": lambda: service.cohort(app_id, data),
             "events": lambda: service.events(app_id, data),
@@ -1297,21 +1278,10 @@ class Handler(BaseHTTPRequestHandler):
         return self.send(201, Checks(self.server.service.store).run(parts[2], data))
 
     def post_insights(self, parts: list[str], data: JsonObject) -> object:
-        """Local trusted operator consent and normal CSRF protect read-only analytics setup."""
-        if urlparse(self.path).query:
-            raise Invalid("Use the exact analytics action address without a query")
-        from .insights import Insights
+        """Keep the existing trusted session boundary and route through the analytics family."""
+        from .insights_http import post
 
-        insights = Insights(self.server.service.store)
-        if len(parts) == 5 and parts[4] == "setup":
-            return self.send(201, insights.setup(parts[2], data))
-        if len(parts) == 6 and parts[5] == "read":
-            return self.send(200, insights.refresh(parts[2], parts[4], data))
-        if len(parts) == 6 and parts[5] == "events":
-            return self.send(200, insights.update_events(parts[2], parts[4], data))
-        if len(parts) == 6 and parts[5] == "disconnect":
-            return self.send(200, insights.disconnect(parts[2], parts[4], data))
-        raise KeyError("Analytics route not found")
+        return post(self, parts, data)
 
     def post_storekit(self, parts: list[str], data: JsonObject) -> object:
         """Fresh app owner/maker identity protects source setup, manual verification and disconnect."""

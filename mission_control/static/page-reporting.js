@@ -254,7 +254,7 @@
 
   function cohortRows(workspace) {
     const values = rows(workspace.metrics?.cohorts) || [];
-    return values.slice(0, MAX_ROWS).map((c) => {
+    return values.map((c) => {
       const measured = c.status === 'MEASURED';
       const number = (value) => (measured && Number.isFinite(value) ? value : null);
       return {
@@ -359,11 +359,11 @@
         const assessment = record.data || {};
         const effect = assessment.effect;
         const interval = rows(effect?.interval);
-        const decisions = (rows(experiment.actions) || [])
-          .filter(
-            (action) =>
-              action.data?.operation === 'decide' && action.data?.assessment_hash === record.hash,
-          )
+        const matchingDecisions = (rows(experiment.actions) || []).filter(
+          (action) =>
+            action.data?.operation === 'decide' && action.data?.assessment_hash === record.hash,
+        );
+        const decisions = matchingDecisions
           .map((action) => scalar(action.data.decision))
           .join('; ');
         return {
@@ -392,6 +392,9 @@
             ['Uncertainty / method', scalar(effect?.method)],
             ['Issues', (rows(assessment.issues) || []).map(scalar).join('; ') || 'None recorded'],
             ['Decision for this assessment', decisions || 'No decision recorded'],
+            ...matchingDecisions
+              .filter((action) => typeof action.data.reason === 'string' && action.data.reason)
+              .map((action) => ['Recorded reason', action.data.reason]),
             ['Definition hash', scalar(assessment.definition_hash)],
             ['Assessment hash', scalar(record.hash)],
             ['Scope', scalar(assessment.scope)],
@@ -462,32 +465,161 @@
       state.view === 'results'
         ? 'Cohort values are supplied observations. Rates are fractions from 0 to 1 with eligible installs as denominator; currencies and horizons remain separate. Minor units are not whole currency units.'
         : 'No causal lift, permission to spend or provider approval is established.',
-      count(state.workspace.metrics?.cohorts) > MAX_ROWS && state.view === 'results'
-        ? `Only the first ${MAX_ROWS} supplied cohort summaries are included.`
-        : 'Use the source page to inspect underlying evidence.',
+      'Use the source page to inspect underlying evidence.',
     ];
+  }
+
+  const PRIMARY_METRICS = {
+    activation_rate: ['Activation rate', 'activated'],
+    paid_conversion: ['Paid conversion', 'paid'],
+    retention_rate: ['Retention rate', 'retained'],
+  };
+  const NEXT_DECISION_STEP = {
+    COLLECT: ['Collect evidence', 'Collect the missing observations named in this assessment.'],
+    REPAIR: [
+      'Repair measurement',
+      'Resolve the named measurement issue before using this comparison.',
+    ],
+    STOP: ['Stop', 'Keep this result and close the experiment.'],
+    NEXT_TEST: ['Plan the next test', 'Review one bounded revision against the saved control.'],
+  };
+
+  function decisionSummary(workspace) {
+    const assessed = (rows(workspace.experiments) || []).filter(
+      (item) => rows(item.assessments)?.length,
+    );
+    const unavailable = {
+      decision: 'Select evidence',
+      reason: assessed.length
+        ? 'Multiple experiments have assessments; there is no single app-wide result.'
+        : 'No experiment assessment is saved for this app.',
+      next: assessed.length
+        ? 'Open the assessment for the experiment you want to act on.'
+        : 'Add mature control and treatment evidence for an app experiment.',
+      primary: { name: 'Primary business outcome', value: null, facts: [] },
+    };
+    if (assessed.length !== 1) return unavailable;
+    const experiment = assessed[0];
+    const current = experiment.assessments.at(-1);
+    const data = current.data || {};
+    const metric = Object.hasOwn(PRIMARY_METRICS, experiment.data?.primary_metric)
+      ? PRIMARY_METRICS[experiment.data.primary_metric]
+      : null;
+    const effect = data.status === 'EVALUATED' && metric ? data.effect : null;
+    const decision = (rows(experiment.actions) || [])
+      .filter(
+        (action) =>
+          action.data?.operation === 'decide' && action.data?.assessment_hash === current.hash,
+      )
+      .at(-1)?.data;
+    const action = Object.hasOwn(NEXT_DECISION_STEP, decision?.decision)
+      ? NEXT_DECISION_STEP[decision.decision]
+      : null;
+    const issue = (rows(data.issues) || []).find((item) => typeof item === 'string' && item);
+    const number = (value) => (Number.isFinite(value) ? value : 'Unavailable');
+    const rate = (value) =>
+      Number.isFinite(value) ? `${(value * 100).toFixed(1)}%` : 'Unavailable';
+    const points = (value) => (Number.isFinite(value) ? `${(value * 100).toFixed(1)} pp` : null);
+    const arms = ['control', 'treatment'].map((key) => ({
+      key,
+      row: data.reports?.[key],
+      label: key === 'control' ? 'Control' : 'Treatment',
+    }));
+    const facts = [
+      ...arms.map(({ key, row, label }) => [
+        label,
+        effect
+          ? `${rate(effect[key + '_rate'])} (${number(row?.[metric[1]])} / ${number(row?.installs)} eligible installs)`
+          : 'Unavailable',
+      ]),
+      [
+        'Sources',
+        arms
+          .map(({ label, row }) => `${label}: ${text(row?.cohort?.source || 'Unavailable')}`)
+          .join(' · '),
+      ],
+      [
+        'Window',
+        arms
+          .map(({ label, row }) => {
+            const start = row?.cohort?.starts_at;
+            const cutoff = row?.outcome_cutoff ?? experiment.data?.analysis_at;
+            return `${label}: ${start ? text(start) + ' to ' : 'through '}${text(cutoff || 'Unavailable')}`;
+          })
+          .join(' · '),
+      ],
+      [
+        '95% interval',
+        rows(effect?.interval)?.length === 2
+          ? effect.interval.map(points).join(' to ')
+          : 'Unavailable',
+      ],
+      ...(effect
+        ? [['Interpretation', 'Descriptive comparison. It does not establish causal lift.']]
+        : []),
+    ];
+    return {
+      decision: action?.[0] || (effect ? 'Review result' : 'Collect evidence'),
+      reason: text(
+        decision?.reason ||
+          issue ||
+          (effect
+            ? 'A descriptive comparison is available; it does not establish causal lift.'
+            : 'The primary outcome is unavailable.'),
+      ),
+      next:
+        action?.[1] ||
+        (effect
+          ? 'Record your decision for this experiment.'
+          : 'Complete the missing control and treatment evidence.'),
+      primary: {
+        name: metric ? metric[0] : unavailable.primary.name,
+        value: points(effect?.difference)
+          ? `${points(effect.difference)} treatment vs. control`
+          : null,
+        direction: effect?.difference > 0 ? 'ready' : effect?.difference < 0 ? 'alert' : 'neutral',
+        facts,
+      },
+    };
+  }
+
+  function requireSelectedApp(state) {
+    if (!state.app || !state.workspace || state.workspace.app?.id !== state.app)
+      throw new Error('Load the selected app before preparing this page report.');
+  }
+
+  /** Share app provenance with individual exports without importing other evidence. */
+  function appReportModel(state, generatedAt = new Date().toISOString()) {
+    requireSelectedApp(state);
+    return {
+      schema: 'growth.page-report.v1',
+      page: 'selected-evidence',
+      ...reportContext({ ...state, view: 'overview' }),
+      generated_at: text(generatedAt),
+      filters: {},
+      metrics: [],
+      executive: null,
+      cohorts: [],
+      sections: [],
+      notes: [],
+    };
   }
 
   /** Build a whitelisted snapshot, rejecting app drift and unsupported page identifiers. */
   function model(state, generatedAt) {
-    const definition = PAGES[state.view];
-    if (
-      !Object.hasOwn(PAGES, state.view) ||
-      !state.workspace ||
-      state.workspace.app?.id !== state.app
-    )
+    if (!Object.hasOwn(PAGES, state.view))
       throw new Error('Load the selected app before preparing this page report.');
-    if (generatedAt === undefined) generatedAt = new Date().toISOString();
+    const definition = PAGES[state.view];
     return {
-      schema: 'growth.page-report.v1',
+      ...appReportModel(state, generatedAt),
       page: state.view,
       title: definition[0],
       purpose: definition[1],
       next_step: definition[2],
       ...reportContext(state),
-      generated_at: text(generatedAt),
       filters: reportFilters(state),
       metrics: pageMetrics(state.view, state),
+      executive: state.view === 'results' ? decisionSummary(state.workspace) : null,
       cohorts: state.view === 'results' ? cohortRows(state.workspace) : [],
       sections: state.view === 'results' ? measurementSections(state.workspace) : [],
       notes: reportNotes(state),
@@ -495,11 +627,72 @@
   }
 
   function metricTable(report) {
-    return `<table><caption>Page analytics — ${escape(report.title)}</caption><thead><tr><th scope="col">Metric</th><th scope="col">Value</th><th scope="col">Source and coverage</th></tr></thead><tbody>${report.metrics.map((m) => `<tr><th scope="row">${escape(m.label)}</th><td>${m.value === null ? 'Unavailable' : escape(m.value)}${m.value === null ? '' : ` (${escape(m.unit)})`}</td><td>${escape(sourceLabel(m.source))}</td></tr>`).join('')}</tbody></table>`;
+    return `<table><caption>Page analytics — ${escape(report.title)}</caption><thead><tr><th scope="col">Metric</th><th scope="col">Value</th><th scope="col">Source and coverage</th></tr></thead><tbody>${report.metrics.map((m) => `<tr><th scope="row">${escape(m.label)}</th><td>${m.value === null ? statusBadge('Unavailable') : escape(m.value)}${m.value === null ? '' : ` (${escape(m.unit)})`}</td><td>${escape(sourceLabel(m.source))}</td></tr>`).join('')}</tbody></table>`;
   }
 
   function panel(report) {
     return `<section class="panel page-reporting" aria-labelledby="page-reporting-title"><div class="section-heading"><h2 id="page-reporting-title">Page guide & analytics</h2><button type="button" class="button outline" data-report-page>Report / Save PDF</button></div><p>${escape(report.purpose)} <strong>Next:</strong> ${escape(report.next_step)}</p><p class="description">${escape(report.app_name)} · ${escape(scopeLabel(report.scope))} · Loaded: ${escape(report.loaded_at)}</p><div class="page-metric-grid">${report.metrics.map((m) => `<div><span>${escape(m.label)}</span><strong>${m.value === null ? 'Unavailable' : escape(m.value)}</strong><small>${escape(sourceLabel(m.source))}</small></div>`).join('')}</div><p class="description">Local operational counts; missing sources stay unavailable. Report opens a printable preview. Choose Print / Save as PDF there.</p></section>`;
+  }
+
+  const REPORT_STATUS_TONES = {
+    info: [
+      'RUNNING',
+      'PROCESSING',
+      'ACTIVE',
+      'RENDERING',
+      'COLLECTING',
+      'SUPPLIED',
+      'SUPPLIED_—_NOT_PROVIDER_VERIFIED',
+      'EVALUATED',
+      'RECORDED',
+      'CURRENT_LOCAL_EVIDENCE',
+      'REFERENCE_AVAILABLE',
+    ],
+    attention: [
+      'QUEUED',
+      'PENDING',
+      'SCHEDULED',
+      'WAITING',
+      'WAITING_FOR_REPORTS',
+      'BLOCKED',
+      'UNKNOWN',
+      'MISSING',
+      'UNAVAILABLE',
+      'INCONCLUSIVE',
+      'NEEDS_INPUT',
+      'NEEDS_REVIEW',
+      'READY_FOR_REVIEW',
+      'HYPOTHESIS_READY_FOR_REVIEW',
+      'DRAFT_FOR_REVIEW',
+      'REVIEW_TEST',
+      'SEPARATE_ACCEPTANCE_REQUIRED',
+      'NOT_ESTABLISHED_BY_THIS_REVIEW',
+      'SOURCE_REVIEW_NEEDED',
+      'SOURCE_METRICS_UNAVAILABLE',
+      'STALE_APP_SCOPE',
+      'REFERENCE_EXPIRED',
+      'RECONNECT_REQUIRED',
+    ],
+    ready: [
+      'VERIFIED',
+      'MEASURED',
+      'COMPLETE',
+      'COMPLETED',
+      'SUCCEEDED',
+      'PUBLISHED',
+      'DELIVERED',
+      'PASS',
+    ],
+    alert: ['FAILED', 'REJECTED', 'DENIED', 'ERROR', 'INVALID', 'CONFLICT'],
+  };
+
+  function statusBadge(status, direction = null) {
+    const key = String(status).trim().toUpperCase().replaceAll(' ', '_');
+    const tone =
+      direction ||
+      Object.entries(REPORT_STATUS_TONES).find(([, values]) => values.includes(key))?.[0] ||
+      'neutral';
+    return `<span class="report-status-badge" data-tone="${tone}">${escape(status)}</span>`;
   }
 
   function sectionsHTML(sections = [], heading = 2) {
@@ -508,16 +701,56 @@
     return sections
       .map(
         (section) =>
-          `<section class="report-section"><${sectionHeading}>${escape(section.title)}</${sectionHeading}>${section.items.map((item) => `<article class="report-item"><${itemHeading}>${escape(item.title)}</${itemHeading}><p class="report-status">${escape(item.status)}</p><dl>${item.facts.map(([label, value]) => `<div><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl></article>`).join('')}</section>`,
+          `<section class="report-section"><${sectionHeading}>${escape(section.title)}</${sectionHeading}>${section.items.map((item) => `<article class="report-item"><${itemHeading}>${escape(item.title)}</${itemHeading}><p class="report-status">${statusBadge(item.status)}</p><dl>${item.facts.map(([label, value]) => `<div><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl></article>`).join('')}</section>`,
       )
       .join('');
+  }
+
+  function reportHeader(report) {
+    return `<header class="report-masthead"><div class="report-brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true" focusable="false"><rect width="36" height="36" rx="10" fill="#cbe584"/><path d="m8 14 4 10 6-8 4 8 6-12m-6 0h6v6" fill="none" stroke="#142c35" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>Wize Marketing Machine</strong><small>WMM · Evidence report</small></span></div><h1>${escape(report.title)}</h1><p>${escape(report.app_name)} · ${escape(report.app_id || report.scope)}</p></header>`;
+  }
+
+  function metricSpotlight(metrics) {
+    if (!metrics.length) return '';
+    return `<section class="report-spotlight" aria-label="Key figures"><h2>Key figures</h2><ul>${metrics
+      .slice(0, 4)
+      .map(
+        (m) =>
+          `<li><span>${escape(m.label)}</span><strong>${m.value === null ? 'Unavailable' : escape(m.value)}</strong><small>${m.value === null ? '' : `${escape(m.unit)} · `}${escape(sourceLabel(m.source))}</small></li>`,
+      )
+      .join('')}</ul></section>`;
+  }
+
+  function reportScope(report) {
+    const filters = Object.entries(report.filters).map(([key, value]) => [
+      key.replaceAll('_', ' '),
+      value === null || value === undefined || value === '' ? 'None' : value,
+    ]);
+    const facts = [
+      ['Generated', report.generated_at],
+      ['Loaded / evaluated', report.loaded_at],
+      ['App setup version', report.manifest_version ?? 'Portfolio scope'],
+      ...filters,
+    ];
+    return `<section class="report-provenance"><h2>Scope and sources</h2><dl>${facts.map(([key, value]) => `<div><dt>${escape(key)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl></section>`;
+  }
+
+  function executiveHTML(summary) {
+    const primary = summary.primary;
+    const observed =
+      primary.value === null
+        ? statusBadge('Unavailable')
+        : primary.direction === 'ready' || primary.direction === 'alert'
+          ? statusBadge(primary.value, primary.direction)
+          : escape(primary.value);
+    return `<section class="report-decision" aria-label="Recommended decision"><h2>What to do next</h2><p><strong>${escape(summary.decision)}</strong> · ${escape(summary.reason)}</p><p><strong>Next step:</strong> ${escape(summary.next)}</p></section><section class="report-spotlight report-primary" aria-label="Primary business outcome"><h2>Key figures · Primary outcome</h2><p><strong>${escape(primary.name)}:</strong> ${observed}</p><dl>${primary.facts.map(([label, value]) => `<div><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl></section>`;
   }
 
   function reportHTML(report, origin) {
     const cohorts = report.cohorts
       .map(
         (c) =>
-          `<section class="report-cohort"><h2>Cohort: ${escape(c.id)}</h2><p>Status: ${escape(c.status)} · Horizon: ${escape(c.horizon)} · Currency: ${escape(c.currency)}</p><dl>${Object.entries(
+          `<section class="report-cohort"><h2>Cohort: ${escape(c.id)}</h2><p>Status: ${statusBadge(c.status)} · Horizon: ${escape(c.horizon)} · Currency: ${escape(c.currency)}</p><dl>${Object.entries(
             c,
           )
             .filter(([key]) => !['id', 'status', 'horizon', 'currency'].includes(key))
@@ -528,16 +761,14 @@
             .join('')}</dl></section>`,
       )
       .join('');
-    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(report.title)} — WMM report</title><link rel="stylesheet" href="${escape(origin)}/page-reporting.css"></head><body class="wmm-print-report"><header><p>WMM · Evidence report</p><h1>${escape(report.title)}</h1><p>${escape(report.app_name)} · ${escape(report.app_id || report.scope)}</p></header><nav class="report-controls" aria-label="Report actions"><button type="button" id="print-page-report">Print / Save as PDF</button><button type="button" id="close-page-report">Close report</button><p>The browser print dialog lets you select Save as PDF. No file has been saved until you complete that step.</p></nav><main><p>${escape(report.purpose)}</p><p><strong>Next step:</strong> ${escape(report.next_step)}</p><dl><div><dt>Generated</dt><dd>${escape(report.generated_at)}</dd></div><div><dt>Loaded / evaluated</dt><dd>${escape(report.loaded_at)}</dd></div><div><dt>App setup version</dt><dd>${escape(report.manifest_version ?? 'Portfolio scope')}</dd></div>${Object.entries(
-      report.filters,
-    )
-      .map(
-        ([key, value]) =>
-          `<div><dt>${escape(key.replaceAll('_', ' '))}</dt><dd>${escape(value || 'None')}</dd></div>`,
-      )
-      .join(
-        '',
-      )}</dl>${sectionsHTML(report.sections)}${metricTable(report)}${cohorts}<section><h2>Evidence boundaries</h2><ul>${report.notes.map((note) => `<li>${escape(note)}</li>`).join('')}</ul></section></main><footer>Saved local evidence. No publication, spend or approval authority.</footer></body></html>`;
+    const metricAppendix = report.metrics.length
+      ? `${report.executive ? '<h3>Operational counts</h3>' : ''}${metricTable(report)}`
+      : '';
+    const appendix = `${sectionsHTML(report.sections)}${metricAppendix}${cohorts}${reportScope(report)}<section class="report-limits"><h2>Evidence boundaries</h2><ul>${report.notes.map((note) => `<li>${escape(note)}</li>`).join('')}</ul></section>`;
+    const content = report.executive
+      ? `<div class="report-executive">${executiveHTML(report.executive)}<p class="report-appendix-note">Full source details${report.metrics.length ? ' and operational counts' : ''} follow in the audit appendix.</p></div><div class="report-appendix"><h2>Audit appendix</h2>${appendix}</div>`
+      : `<section class="report-decision" aria-label="Recommended decision"><h2>What to do next</h2><p><strong>Next step:</strong> ${escape(report.next_step)}</p><p>${escape(report.purpose)}</p></section>${metricSpotlight(report.metrics)}${appendix}`;
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(report.title)} — WMM report</title><link rel="stylesheet" href="${escape(origin)}/page-reporting.css"></head><body class="wmm-print-report">${reportHeader(report)}<nav class="report-controls" aria-label="Report actions"><button type="button" id="print-page-report">Print / Save as PDF</button><button type="button" id="close-page-report">Close report</button><p>Choose Save as PDF in the print dialog. No file has been saved until you complete that step.</p></nav><main id="wmm-report-content">${content}</main><footer><strong>WMM · Wize Marketing Machine</strong><p>Saved local evidence. No publication, spend or approval authority.</p></footer></body></html>`;
   }
 
   function openInlineReport(report, browser, trigger) {
@@ -615,6 +846,7 @@
     PAGES,
     overviewStory,
     model,
+    appReportModel,
     pageMetrics,
     evidenceMetrics,
     weeklyMetrics,
@@ -624,6 +856,7 @@
     metricTable,
     panel,
     sectionsHTML,
+    statusBadge,
     reportHTML,
     openReport,
     decorate,
