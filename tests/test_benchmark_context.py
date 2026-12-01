@@ -30,7 +30,7 @@ def records(metric="CPT_MINOR", denominator="TAPS"):
         source_sha256="a" * 64,
         published_at="2026-03-01T00:00:00+00:00",
         retrieved_at="2026-10-01T00:00:00+00:00",
-        expires_at="2026-12-01T00:00:00+00:00",
+        expires_at="2027-12-01T00:00:00+00:00",
         percentile=50,
         value=200,
         coverage="COMPLETE",
