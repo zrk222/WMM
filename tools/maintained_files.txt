@@ -111,6 +111,9 @@ mission_control/weekly_inbox.py
 mission_control/weekly_plan_status.py
 mission_control/weekly_rule_exception.py
 mission_control/worker.py
+store_intel/experiment_draft.py
+store_intel/market_packet.py
+store_intel/tests/test_market_packet.py
 tests/campaign_paid_schedule_browser.py
 tests/dashboard_fixture.py
 tests/test_agent_context_tasks.py
