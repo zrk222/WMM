@@ -3,3 +3,8 @@ tokens.json
 .tok.txt
 mcp.pid
 __pycache__/
+keywords.db
+dash.pid
+reports/
+*.db.orig
+keywords.db
