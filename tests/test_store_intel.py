@@ -3,6 +3,7 @@
 import json
 import tempfile
 import unittest
+from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -19,7 +20,7 @@ from mission_control.store_intel_store import StoreIntel
 START = datetime(2026, 12, 3, 2, 0, tzinfo=timezone.utc)
 
 
-def chart(ids: list) -> dict:
+def chart(ids: Iterable) -> dict:
     return {"feed": {"entry": [{"id": {"attributes": {"im:id": str(i)}}, "title": {"label": f"App {i}"}} for i in ids]}}
 
 
@@ -181,7 +182,7 @@ class StoreTests(unittest.TestCase):
         "store_intel_keyword_ranks": "SELECT count(*) FROM store_intel_keyword_ranks WHERE app_id=?",
     }
 
-    def count(self, table: str, app_id: int) -> int:
+    def count(self, table: str, app_id: str) -> int:
         with connection(self.store.path) as db:
             return db.execute(self.QUERIES[table], (app_id,)).fetchone()[0]
 
