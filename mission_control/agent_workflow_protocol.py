@@ -5,6 +5,7 @@ from copy import deepcopy
 from typing import cast
 
 from .common import digest
+from .store_intel_operations import research_operations
 
 WORKFLOWS = {
     "research_to_experiment": (
@@ -88,6 +89,7 @@ def build(catalog: Mapping[str, object]) -> dict[str, object]:
         operations=sorted(operations),
         operation_count=len(operations),
         workflows=workflow_steps(operations),
+        store_intel_research=research_operations(),
         observational_campaign={
             "prepare": "Read existing studies, register the fixed local window, and preview the exact tagged URL.",
             "checkpoint": "Show the final creative, destination, account and action for explicit human approval before export, scheduling, launch or credential use.",

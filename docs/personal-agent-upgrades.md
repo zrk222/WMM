@@ -10,6 +10,14 @@ The guide includes every operation in the actual current CLI/MCP catalog, its re
 4. Run once with a retained request UUID. Read the actual job/artifact/provider result. Reconcile uncertain effects before any replacement request.
 5. Report delivery separately from attention and app outcomes, with observed spend, retained commitments, reporting delays, KPI windows/denominators, missing evidence and the next useful action.
 
+## Store-intel research upgrades
+
+The store-intel additions appear in the shared workflow protocol as descriptive research operations (lookup, search, charts, movers, revenue estimate, reviews, ASO audit, review topics, keyword tracking, niche grid, viral feed, arbitrage scan, corpus stats, nightly status). They run agent-side against public Apple interfaces; WMM core performs no internet access and dispatches nothing from that section. Results enter the workspace only as saved MARKET_RESEARCH envelopes through the existing growth.save path.
+
+Each profile carries store-intel instructions matched to its verified route. Hosts with an approved local command path (Grok Bot) or a connected-computer task path (Codex/Dots) run the read-only CLI commands after a safe operations.read. Hosts whose cloud VM or browser cannot reach the WMM host loopback (Meta Muse, Hark Pro, Claude Duet) and hosts without a verified local path (Instinct) receive sanitized-export handoffs only; their instruction sets name no local CLI execution and keep the blocked status explicit.
+
+Every profile keeps the same boundaries: modeled revenue and elasticity are estimates, never measured revenue; viral alpha and mob-ui corpus data are third-party reference under their own names; no store-intel operation grants campaign, publishing, approval or budget authority; the bench stays marked IN BUILD and is never presented as usable. A saved rank is a search result position, not in-app organic rank. The research section is hash-bound like the rest of the protocol, so a changed catalog invalidates the old guide hash.
+
 ## Campaign and creative upgrades
 
 Supported Meta publishing/ad operations require fresh provider permissions, exact Page/account/currency, approved content/rights/targeting hashes, finite resource limits and current runtime readiness. Connecting an account is not campaign authority. Media-budget ceilings exclude taxes, fees and exchange effects. Unknown and paused commitments remain held; OFF attempts a provider pause and needs read-back. Agent monitoring must stay inside its call/time authority and use a separately permitted protective pause if configuration drifts.

@@ -189,5 +189,39 @@ class GuideMCPTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(guide["live_provider_acceptance"], "NOT_RUN")
 
 
+    def test_store_intel_instructions_match_each_verified_route(self):
+        guide = discovery(APP)["personal_agent_guide"]
+        rows = {r["id"]: r for r in guide["profiles"]}
+        cli_hosts = {
+            "grok-bot": "LOCAL_CLI_AFTER_SAFE_OPERATIONS_READ",
+            "codex-dots": "CONNECTED_COMPUTER_CLI",
+        }
+        for pid, support in cli_hosts.items():
+            section = rows[pid]["store_intel"]
+            self.assertEqual(section["route_support"], support)
+            self.assertTrue(section["operations"])
+            self.assertFalse(section["export_only"])
+        for pid in ("instinct", "meta-muse", "hark-pro", "claude-duet"):
+            section = rows[pid]["store_intel"]
+            self.assertEqual(section["route_support"], "SANITIZED_EXPORT_ONLY", pid)
+            self.assertEqual(section["operations"], [], pid)  # fail closed: nothing implied
+            self.assertTrue(section["export_only"], pid)
+            self.assertIn("export", section["instruction"], pid)
+            self.assertNotIn("wmm.py", section["instruction"], pid)  # no local CLI on a blocked route
+        for pid in ("meta-muse", "hark-pro", "claude-duet"):
+            self.assertIn("blocked", rows[pid]["store_intel"]["instruction"], pid)
+        for row in rows.values():
+            text = row["store_intel"]["instruction"]
+            self.assertIn("estimates, never measured revenue", text)
+            self.assertIn("third-party reference", text)
+            self.assertIn("campaign, publishing, approval or budget authority", text)
+            self.assertIn("IN BUILD", text)
+        # Store-intel profile changes invalidate the enclosing guide hash.
+        altered = copy.deepcopy(guide)
+        altered["profiles"][0]["store_intel"]["operations"].append("fake")
+        altered.pop("guide_sha256")
+        self.assertNotEqual(digest(altered), guide["guide_sha256"])
+
+
 if __name__ == "__main__":
     unittest.main()

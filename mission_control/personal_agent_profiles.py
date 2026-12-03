@@ -30,6 +30,33 @@ PROFILES: tuple[dict[str, Any], ...] = (
         instruction="Save a private skill with current inputs, verification, output and approval boundaries. "
         "Use the separately approved local command path for WMM CLI only after a safe operations.read. "
         "Cloud files and logins are shared across Bots; do not treat Bots as separate security principals.",
+        store_intel=dict(
+            route_support="LOCAL_CLI_AFTER_SAFE_OPERATIONS_READ",
+            operations=[
+                "lookup",
+                "search",
+                "charts",
+                "movers",
+                "revenue_estimate",
+                "reviews",
+                "aso_audit",
+                "review_topics",
+                "keyword_track",
+                "keyword_report",
+                "niche_grid",
+                "viral_feed",
+                "arbitrage_scan",
+                "corpus_stats",
+            ],
+            export_only=False,
+            instruction=(
+                "After operations.read and a current scoped grant, run these store_intel CLI reads on the approved local path; build packets with store_intel/market_packet.py and save them with growth.save, keeping any token in the process environment only. "
+                "Modeled revenue and elasticity are estimates, never measured revenue. "
+                "Viral alpha and mob-ui corpus data are third-party reference under their own names. "
+                "No store-intel operation grants campaign, publishing, approval or budget authority; "
+                "the bench is IN BUILD and never usable."
+            ),
+        ),
         result="Return a linked receipt or artifact in the conversation; distinguish completed actions, approvals and unknowns.",
     ),
     dict(
@@ -54,6 +81,18 @@ PROFILES: tuple[dict[str, Any], ...] = (
         "A custom CLI inside Muse runs in its VM, not on the WMM Windows host. "
         "Use a user-mediated sanitized export until an approved local path is verified. "
         "Personal Muse is distinct from Muse Code and Meta Model API.",
+        store_intel=dict(
+            route_support="SANITIZED_EXPORT_ONLY",
+            operations=[],
+            export_only=True,
+            instruction=(
+                "Cloud VM/browser routes cannot reach the WMM host loopback: use a sanitized user-mediated export only, run no local CLI or MCP command, and report the blocked connection explicitly. "
+                "Modeled revenue and elasticity are estimates, never measured revenue. "
+                "Viral alpha and mob-ui corpus data are third-party reference under their own names. "
+                "No store-intel operation grants campaign, publishing, approval or budget authority; "
+                "the bench is IN BUILD and never usable."
+            ),
+        ),
         result="Return an artifact and activity-backed evidence; report a blocked local connection explicitly.",
     ),
     dict(
@@ -72,6 +111,18 @@ PROFILES: tuple[dict[str, Any], ...] = (
         instruction="Use a concise text or call handoff: app objective, current evidence, allowed actions and required result. "
         "Read back material decisions in text and independently verify outcomes. "
         "Do not substitute instinctai.org or OpenInstinct instructions.",
+        store_intel=dict(
+            route_support="SANITIZED_EXPORT_ONLY",
+            operations=[],
+            export_only=True,
+            instruction=(
+                "No permitted local path is verified: hand the owner a concise brief naming the exact store_intel operations and expected receipts, and analyze only a sanitized owner-provided export. "
+                "Modeled revenue and elasticity are estimates, never measured revenue. "
+                "Viral alpha and mob-ui corpus data are third-party reference under their own names. "
+                "No store-intel operation grants campaign, publishing, approval or budget authority; "
+                "the bench is IN BUILD and never usable."
+            ),
+        ),
         result="Provide a written receipt with source links and explicit completed, failed, blocked or unknown status.",
     ),
     dict(
@@ -90,6 +141,18 @@ PROFILES: tuple[dict[str, Any], ...] = (
         instruction="Keep app context in a Project and the repeatable method in a Specialty. "
         "Use Handoff for supported cloud browser tasks with required human confirmation. "
         "General MCP support does not establish a custom WMM connection.",
+        store_intel=dict(
+            route_support="SANITIZED_EXPORT_ONLY",
+            operations=[],
+            export_only=True,
+            instruction=(
+                "Cloud VM/browser routes cannot reach the WMM host loopback: use a sanitized user-mediated export only, run no local CLI or MCP command, and report the blocked connection explicitly. "
+                "Modeled revenue and elasticity are estimates, never measured revenue. "
+                "Viral alpha and mob-ui corpus data are third-party reference under their own names. "
+                "No store-intel operation grants campaign, publishing, approval or budget authority; "
+                "the bench is IN BUILD and never usable."
+            ),
+        ),
         result="Return the Project artifact, readback evidence and precise remaining connection or approval blocker.",
     ),
     dict(
@@ -112,6 +175,33 @@ PROFILES: tuple[dict[str, Any], ...] = (
         instruction="Keep the owner objective in the dot conversation; delegate exact app-scoped operations to the connected computer running WMM. "
         "Pass current scope hashes and acceptance criteria explicitly because child tasks have their own context. "
         "Verify operations.read from that computer before mutations. A cloud environment is a different datastore.",
+        store_intel=dict(
+            route_support="CONNECTED_COMPUTER_CLI",
+            operations=[
+                "lookup",
+                "search",
+                "charts",
+                "movers",
+                "revenue_estimate",
+                "reviews",
+                "aso_audit",
+                "review_topics",
+                "keyword_track",
+                "keyword_report",
+                "niche_grid",
+                "viral_feed",
+                "arbitrage_scan",
+                "corpus_stats",
+            ],
+            export_only=False,
+            instruction=(
+                "Delegate these exact store_intel CLI reads to the connected computer that runs the WMM workspace, passing app id, phrases, territory and acceptance criteria explicitly, then reconcile child receipts before reporting. "
+                "Modeled revenue and elasticity are estimates, never measured revenue. "
+                "Viral alpha and mob-ui corpus data are third-party reference under their own names. "
+                "No store-intel operation grants campaign, publishing, approval or budget authority; "
+                "the bench is IN BUILD and never usable."
+            ),
+        ),
         result="Aggregate child receipts and readbacks in the owner conversation; a completed delegated task alone is not outcome proof.",
     ),
     dict(
@@ -134,6 +224,18 @@ PROFILES: tuple[dict[str, Any], ...] = (
         instruction="Use one app-scoped task brief and a concise owner decision summary. "
         "Do not assume Claude Code, Claude in Chrome or a personal subscription gives Duet local WMM access. "
         "Use a sanitized user-mediated export until a permitted path is demonstrated; retain both host approvals and WMM checkpoints.",
+        store_intel=dict(
+            route_support="SANITIZED_EXPORT_ONLY",
+            operations=[],
+            export_only=True,
+            instruction=(
+                "Cloud VM/browser routes cannot reach the WMM host loopback: use a sanitized user-mediated export only, run no local CLI or MCP command, and report the blocked connection explicitly. "
+                "Modeled revenue and elasticity are estimates, never measured revenue. "
+                "Viral alpha and mob-ui corpus data are third-party reference under their own names. "
+                "No store-intel operation grants campaign, publishing, approval or budget authority; "
+                "the bench is IN BUILD and never usable."
+            ),
+        ),
         result="Return verified artifacts, actual stage, KPI coverage, resource use and one next decision in the owner conversation.",
     ),
 )

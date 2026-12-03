@@ -158,6 +158,7 @@ mission_control/social_flows.py
 mission_control/social_http.py
 mission_control/social_renewal.py
 mission_control/store.py
+mission_control/store_intel_operations.py
 mission_control/storekit_ingestion.py
 mission_control/subscription_journey.py
 mission_control/subscription_review.py

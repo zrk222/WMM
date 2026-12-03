@@ -2,6 +2,7 @@
 
 import unittest
 from copy import deepcopy
+from unittest.mock import patch
 from mission_control.agent_workflow_protocol import build
 from mission_control.operation_catalog import catalog
 from mission_control.marketing_agent_manifest import operating_manifest
@@ -64,6 +65,33 @@ class AgentWorkflowProtocolTests(unittest.TestCase):
         check = dict(result)
         check.pop("guide_sha256")
         self.assertEqual(digest(check), result["guide_sha256"])
+
+
+    def test_store_intel_research_is_descriptive_hash_bound_and_never_dispatchable(self):
+        from mission_control.store_intel_operations import OPERATIONS
+
+        source = catalog()
+        result = build(source)
+        section = result["store_intel_research"]
+        self.assertEqual(section["effect"], "DESCRIPTIVE_ONLY_NO_WMM_DISPATCH")
+        self.assertIn("no internet access", section["execution"])
+        self.assertIn("growth.save MARKET_RESEARCH", section["persistence"])
+        self.assertTrue(section["bench"].startswith("IN_BUILD"))
+        self.assertTrue(section["operations"])
+        for name, op in section["operations"].items():
+            self.assertTrue(op["command"], name)
+            self.assertTrue(op["returns"], name)
+            self.assertNotIn(name, source["operations"])  # never a dispatchable catalog operation
+        boundaries = " ".join(section["boundaries"])
+        self.assertIn("MODELED, UNCALIBRATED", boundaries)
+        self.assertIn("third-party reference", boundaries)
+        self.assertIn("campaign, publishing, approval or budget authority", boundaries)
+        self.assertIn("search result position, not in-app organic rank", boundaries)
+        baseline = result["protocol_sha256"]
+        with patch.dict(OPERATIONS, {"fake_op": dict(command="x", returns="y")}):
+            self.assertNotEqual(build(source)["protocol_sha256"], baseline)
+        self.assertNotIn("fake_op", OPERATIONS)
+        self.assertEqual(build(source)["protocol_sha256"], baseline)
 
 
 if __name__ == "__main__":
