@@ -175,6 +175,8 @@ mission_control/worker.py
 mission_control/worker_dependencies.py
 store_intel/experiment_draft.py
 store_intel/market_packet.py
+store_intel/feed_packets.py
+store_intel/tests/test_feed_packets.py
 store_intel/tests/test_market_packet.py
 tests/campaign_paid_schedule_browser.py
 tests/dashboard_fixture.py
