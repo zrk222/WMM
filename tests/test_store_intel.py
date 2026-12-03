@@ -19,12 +19,12 @@ from mission_control.store_intel_store import StoreIntel
 START = datetime(2026, 12, 3, 2, 0, tzinfo=timezone.utc)
 
 
-def chart(ids):
+def chart(ids: list) -> dict:
     return {"feed": {"entry": [{"id": {"attributes": {"im:id": str(i)}}, "title": {"label": f"App {i}"}} for i in ids]}}
 
 
-def reviews():
-    def entry(stars, title, body):
+def reviews() -> dict:
+    def entry(stars: int, title: str, body: str) -> dict:
         return {"im:rating": {"label": str(stars)}, "title": {"label": title}, "content": {"label": body}}
 
     return {
@@ -40,7 +40,7 @@ def reviews():
     }
 
 
-def listing(**changes):
+def listing(**changes: object) -> dict:
     row = {
         "trackId": 111,
         "trackName": "Habit - Tracker",
@@ -56,27 +56,27 @@ def listing(**changes):
 class Source:
     """Recorded-shape replacement for the transport module."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.charts = []
         self.search_results = {"results": []}
         self.review_payload = reviews()
         self.lookup_payload = listing()
 
-    def chart(self, genre, feed, country):
+    def chart(self, genre: str, feed: str, country: str) -> dict:
         return self.charts.pop(0) if len(self.charts) > 1 else self.charts[0]
 
-    def search(self, term, country):
+    def search(self, term: str, country: str) -> dict:
         return self.search_results
 
-    def reviews(self, store_app_id, country):
+    def reviews(self, store_app_id: int, country: str) -> dict:
         return self.review_payload
 
-    def lookup(self, store_app_id, country):
+    def lookup(self, store_app_id: int, country: str) -> dict:
         return self.lookup_payload
 
 
 class RulesTests(unittest.TestCase):
-    def test_identifier_rules_reject_injection_and_wrong_shape(self):
+    def test_identifier_rules_reject_injection_and_wrong_shape(self) -> None:
         for bad in ("12a", "", "1" * 16, 123, None, "1;2"):
             with self.assertRaises(Invalid):
                 rules.store_id(bad)
@@ -94,13 +94,13 @@ class RulesTests(unittest.TestCase):
             rules.window_days(True)
         self.assertEqual(rules.keyword("  Habit   Tracker "), "habit tracker")
 
-    def test_chart_rows_bounds_and_shape(self):
+    def test_chart_rows_bounds_and_shape(self) -> None:
         self.assertEqual([r["rank"] for r in rules.chart_rows(chart([5, 6]))], [1, 2])
         for bad in ({}, {"feed": {"entry": []}}, chart(range(1, 102)), {"feed": {"entry": [{"id": {}}]}}):
             with self.assertRaises(Invalid):
                 rules.chart_rows(bad)
 
-    def test_topics_ignore_bad_ratings_and_contractions(self):
+    def test_topics_ignore_bad_ratings_and_contractions(self) -> None:
         rows = rules.review_rows(reviews())
         self.assertEqual(len(rows), 3)
         topics = rules.mine_topics(rows + [{"stars": 1, "title": "It\u2019s bad", "body": "don\u2019t buy"}])
@@ -109,11 +109,11 @@ class RulesTests(unittest.TestCase):
         self.assertFalse(any("'" in g["topic"] or "\u2019" in g["topic"] for g in topics["gripes"]))
         self.assertEqual(topics["method"], "word-count")
 
-    def test_movers_direction_and_ordering(self):
+    def test_movers_direction_and_ordering(self) -> None:
         moved = rules.diff_movers({"a": 5, "b": 1, "z": 3}, {"a": 2, "b": 3, "c": 9, "z": 3}, {"a": "A"})
         self.assertEqual([(m["store_app_id"], m["delta"]) for m in moved], [("a", 3), ("b", -2)])
 
-    def test_revenue_is_always_a_labeled_model(self):
+    def test_revenue_is_always_a_labeled_model(self) -> None:
         result = rules.revenue_estimate([{"rank": 1}, {"rank": 10}], 4.99, "us")
         self.assertIs(result["estimate_modeled"], True)
         self.assertIn("not for marketing claims", result["note"])
@@ -125,7 +125,7 @@ class RulesTests(unittest.TestCase):
             with self.assertRaises(Invalid):
                 rules.revenue_estimate([{"rank": 1}], price)
 
-    def test_audit_scores_and_flags_stale_listing(self):
+    def test_audit_scores_and_flags_stale_listing(self) -> None:
         good = rules.aso_audit(listing()["results"][0], START)
         self.assertEqual(good["score"], 100)
         stale = rules.aso_audit(
@@ -138,7 +138,7 @@ class RulesTests(unittest.TestCase):
 
 
 class TransportTests(unittest.TestCase):
-    def test_urls_are_fixed_apple_endpoints_with_validated_parts(self):
+    def test_urls_are_fixed_apple_endpoints_with_validated_parts(self) -> None:
         with patch.object(transport, "read_json", return_value={}) as read:
             transport.lookup("111", "us")
             transport.search("Habit Tracker", "us")
@@ -150,7 +150,7 @@ class TransportTests(unittest.TestCase):
         self.assertIn("/us/rss/customerreviews/id=111/sortby=mostrecent/json", urls[3])
         self.assertTrue(all(call.args[1] == {} for call in read.call_args_list))
 
-    def test_invalid_parts_never_reach_the_network(self):
+    def test_invalid_parts_never_reach_the_network(self) -> None:
         with patch.object(transport, "read_json") as read:
             for call in (
                 lambda: transport.lookup("1/../2", "us"),
@@ -164,7 +164,7 @@ class TransportTests(unittest.TestCase):
 
 
 class StoreTests(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.store = Store(Path(self.tmp.name) / "intel.sqlite", seed=False)
@@ -181,18 +181,18 @@ class StoreTests(unittest.TestCase):
         "store_intel_keyword_ranks": "SELECT count(*) FROM store_intel_keyword_ranks WHERE app_id=?",
     }
 
-    def count(self, table, app_id):
+    def count(self, table: str, app_id: int) -> int:
         with connection(self.store.path) as db:
             return db.execute(self.QUERIES[table], (app_id,)).fetchone()[0]
 
-    def test_migration_creates_scoped_tables_with_foreign_keys(self):
+    def test_migration_creates_scoped_tables_with_foreign_keys(self) -> None:
         with connection(self.store.path) as db:
             self.assertIn(4, [row["version"] for row in migrations.applied(db)])
             for table in ("store_intel_snapshots", "store_intel_keyword_ranks", "store_intel_review_runs"):
                 keys = db.execute("SELECT * FROM pragma_foreign_key_list(?)", (table,)).fetchall()
                 self.assertEqual([(k["table"], k["from"]) for k in keys], [("apps", "app_id")])
 
-    def test_snapshots_are_per_app_and_idempotent(self):
+    def test_snapshots_are_per_app_and_idempotent(self) -> None:
         self.source.charts = [chart([1, 2, 3])]
         first = self.intel.snapshot("sample-one", "6013", "top-free", "us")
         self.assertEqual((first["rows"], first["external_writes"]), (3, False))
@@ -200,14 +200,14 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(self.count("store_intel_snapshots", "sample-one"), 3)
         self.assertEqual(self.count("store_intel_snapshots", "sample-two"), 0)
 
-    def test_unknown_app_writes_nothing(self):
+    def test_unknown_app_writes_nothing(self) -> None:
         self.source.charts = [chart([1])]
         with self.assertRaises(KeyError):
             self.intel.snapshot("missing", "6013", "top-free", "us")
         with self.assertRaises(Invalid):
             self.intel.snapshot("BAD ID", "6013", "top-free", "us")
 
-    def test_movers_need_two_snapshots_then_report_direction(self):
+    def test_movers_need_two_snapshots_then_report_direction(self) -> None:
         self.source.charts = [chart([1, 2, 3])]
         self.intel.snapshot("sample-one", "6013", "top-free", "us")
         self.assertIn("note", self.intel.movers("sample-one", "6013", "top-free", "us"))
@@ -219,7 +219,7 @@ class StoreTests(unittest.TestCase):
         other = self.intel.movers("sample-two", "6013", "top-free", "us")
         self.assertEqual(other["movers"], [])
 
-    def test_movers_ignore_snapshots_outside_the_window(self):
+    def test_movers_ignore_snapshots_outside_the_window(self) -> None:
         self.source.charts = [chart([1, 2])]
         self.intel.snapshot("sample-one", "6013", "top-free", "us")
         self.now = START + timedelta(days=40)
@@ -227,13 +227,13 @@ class StoreTests(unittest.TestCase):
         self.intel.snapshot("sample-one", "6013", "top-free", "us")
         self.assertIn("note", self.intel.movers("sample-one", "6013", "top-free", "us", 7))
 
-    def test_snapshot_bound_is_enforced_before_writing(self):
+    def test_snapshot_bound_is_enforced_before_writing(self) -> None:
         self.source.charts = [chart([1, 2])]
         with patch.object(module, "MAX_SNAPSHOT_ROWS", 1), self.assertRaises(Invalid):
             self.intel.snapshot("sample-one", "6013", "top-free", "us")
         self.assertEqual(self.count("store_intel_snapshots", "sample-one"), 0)
 
-    def test_keyword_rank_history_and_missing_rank(self):
+    def test_keyword_rank_history_and_missing_rank(self) -> None:
         self.source.search_results = {"results": [{"trackId": 7}, {"trackId": 111}]}
         first = self.intel.track_keyword("sample-one", "Habit", "111", "us")
         self.assertEqual((first["rank"], first["prev"], first["keyword"]), (2, None, "habit"))
@@ -247,14 +247,14 @@ class StoreTests(unittest.TestCase):
         self.assertEqual((lost["rank"], lost["delta"]), (None, None))
         self.assertEqual(self.count("store_intel_keyword_ranks", "sample-two"), 0)
 
-    def test_review_topics_are_saved_and_labeled_word_count(self):
+    def test_review_topics_are_saved_and_labeled_word_count(self) -> None:
         result = self.intel.review_topics("sample-one", "111", "us")
         self.assertEqual((result["method"], result["sample"], result["app_id"]), ("word-count", 3, "sample-one"))
         with connection(self.store.path) as db:
             row = db.execute("SELECT topics FROM store_intel_review_runs WHERE app_id='sample-one'").fetchone()
         self.assertEqual(json.loads(row[0])["sample"], 3)
 
-    def test_audit_requires_the_exact_app_back(self):
+    def test_audit_requires_the_exact_app_back(self) -> None:
         self.assertEqual(self.intel.aso_audit("sample-one", "111", "us")["score"], 100)
         self.source.lookup_payload = listing(trackId=999)
         with self.assertRaises(Invalid):
@@ -263,7 +263,7 @@ class StoreTests(unittest.TestCase):
         with self.assertRaises(Invalid):
             self.intel.aso_audit("sample-one", "111", "us")
 
-    def test_revenue_model_is_scoped_to_a_real_app_and_labeled(self):
+    def test_revenue_model_is_scoped_to_a_real_app_and_labeled(self) -> None:
         result = self.intel.revenue_model("sample-one", [{"rank": 5}], 9.99, "us")
         self.assertIs(result["estimate_modeled"], True)
         with self.assertRaises(KeyError):
