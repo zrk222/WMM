@@ -1,0 +1,166 @@
+name: store-intel-v1
+language: python
+modules:
+- name: store_intel_contract
+  path: mission_control/store_intel_contract.py
+  language: python
+  functions:
+  - name: store_id
+    args:
+    - value
+    - name
+    returns: unknown
+  - name: storefront
+    args:
+    - value
+    returns: unknown
+  - name: category
+    args:
+    - value
+    returns: unknown
+  - name: feed
+    args:
+    - value
+    returns: unknown
+  - name: keyword
+    args:
+    - value
+    returns: unknown
+  - name: window_days
+    args:
+    - value
+    returns: unknown
+  - name: chart_rows
+    args:
+    - payload
+    returns: unknown
+  - name: review_rows
+    args:
+    - payload
+    - limit
+    returns: unknown
+  - name: mine_topics
+    args:
+    - rows
+    - top_n
+    returns: unknown
+  - name: diff_movers
+    args:
+    - old
+    - new
+    - names
+    - limit
+    returns: unknown
+  - name: revenue_estimate
+    args:
+    - rows
+    - price_usd
+    - country
+    returns: unknown
+  - name: days_since
+    args:
+    - iso
+    - at
+    returns: unknown
+  - name: aso_audit
+    args:
+    - meta
+    - at
+    returns: unknown
+  - name: top
+    args:
+    - counts
+    returns: unknown
+- name: store_intel_transport
+  path: mission_control/store_intel_transport.py
+  language: python
+  functions:
+  - name: lookup
+    args:
+    - store_app_id
+    - country
+    returns: unknown
+  - name: search
+    args:
+    - term
+    - country
+    - limit
+    returns: unknown
+  - name: chart
+    args:
+    - genre
+    - chart_feed
+    - country
+    - count
+    returns: unknown
+  - name: reviews
+    args:
+    - store_app_id
+    - country
+    returns: unknown
+- name: store_intel_store
+  path: mission_control/store_intel_store.py
+  language: python
+  functions:
+  - name: require_app
+    args:
+    - db
+    - app_id
+    returns: unknown
+  - name: snapshot
+    args:
+    - app_id
+    - genre
+    - chart_feed
+    - country
+    returns: unknown
+  - name: movers
+    args:
+    - app_id
+    - genre
+    - chart_feed
+    - country
+    - days
+    returns: unknown
+  - name: track_keyword
+    args:
+    - app_id
+    - term
+    - target_store_id
+    - country
+    returns: unknown
+  - name: review_topics
+    args:
+    - app_id
+    - target_store_id
+    - country
+    returns: unknown
+  - name: aso_audit
+    args:
+    - app_id
+    - target_store_id
+    - country
+    returns: unknown
+  - name: revenue_model
+    args:
+    - app_id
+    - ranks
+    - price_usd
+    - country
+    returns: unknown
+  - name: ranks
+    args:
+    - at
+    returns: unknown
+- name: test_store_intel
+  path: tests/test_store_intel.py
+  language: python
+  functions: []
+dependencies:
+- from: test_store_intel
+  to: store_intel_store
+- from: store_intel_store
+  to: store_intel_contract
+- from: store_intel_store
+  to: store_intel_transport
+invariants: []
