@@ -1303,6 +1303,35 @@ class SocialRetirementsRow(TypedDict):
     eligible: float
 
 
+class StoreIntelKeywordRanksRow(TypedDict):
+    app_id: str
+    observed_on: str
+    storefront: str
+    keyword: str
+    store_app_id: str
+    rank: int | None
+
+
+class StoreIntelReviewRunsRow(TypedDict):
+    app_id: str
+    observed_at: str
+    storefront: str
+    store_app_id: str
+    sample: int
+    topics: str
+
+
+class StoreIntelSnapshotsRow(TypedDict):
+    app_id: str
+    captured_at: str
+    storefront: str
+    category: str
+    feed: str
+    rank: int
+    store_app_id: str
+    name: str
+
+
 class StorekitFailuresRow(TypedDict):
     app_id: str
     id: str
