@@ -85,7 +85,8 @@ def main(argv):
     elif c == "grid":
         import niche_grid
 
-        print(json.dumps(niche_grid.grid(*(a or ["us"])), indent=1)[:2200])
+        _g = a or ["us"]
+        print(json.dumps(niche_grid.grid(*_g[:2], limit=int(_g[2]) if len(_g) > 2 else 50), indent=1)[:2200])
     elif c == "market":
         import signals
 

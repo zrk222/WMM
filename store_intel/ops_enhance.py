@@ -186,7 +186,17 @@ if __name__ == "__main__":
     elif c == "serp":
         print(json.dumps(kw_report(sys.argv[2]), indent=1))
     elif c == "alerts":
-        print(json.dumps(movers_alerts(*(sys.argv[2:] or [])), indent=1))
+        _a = sys.argv[2:]
+        print(
+            json.dumps(
+                movers_alerts(
+                    *_a[:3],
+                    threshold=int(_a[3]) if len(_a) > 3 else 10,
+                    days=int(_a[4]) if len(_a) > 4 else 2,
+                ),
+                indent=1,
+            )
+        )
     elif c == "watch":
         print(json.dumps(watch_add(sys.argv[2])))
     elif c == "daily":

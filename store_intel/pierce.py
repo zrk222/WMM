@@ -43,7 +43,7 @@ def _get(url):
 def appstore_web(app_id, storefront="us"):
     url = f"https://apps.apple.com/{storefront}/app/id{app_id}"
     page = _get(url)
-    out = {"app_id": str(app_id), "storefront": storefront, "url": url}
+    out: dict[str, object] = {"app_id": str(app_id), "storefront": storefront, "url": url}
 
     m = re.search(r'"ratingValue"\s*:\s*([\d.]+)', page)
     if m:

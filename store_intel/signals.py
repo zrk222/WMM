@@ -104,6 +104,7 @@ def velocity(app_ids, days_back=7):
 
     out = []
     for aid in app_ids:
+        rv = []
         try:
             rv = audit.reviews(aid, limit=60)
             if not rv:
@@ -187,7 +188,7 @@ def elasticity(category="6015", storefront="us", feed="top-grossing"):
     xs, ys = [], []
     for aid, rank in rows[:20]:
         try:
-            rc = engine.lookup(aid).get("ratings_count") or 0
+            rc = float(engine.lookup(aid).get("ratings_count") or 0)
             if rc:
                 xs.append(math.log10(rc))
                 ys.append(rank)

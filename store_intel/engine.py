@@ -178,8 +178,11 @@ if __name__ == "__main__":
     elif cmd == "search":
         print(json.dumps(search(" ".join(sys.argv[2:])), indent=1))
     elif cmd == "snap":
-        print(snapshot(*sys.argv[2:]))
+        _a = sys.argv[2:]
+        print(snapshot(*_a[:3], num=int(_a[3]) if len(_a) > 3 else 50))
     elif cmd == "movers":
-        print(json.dumps(movers(*sys.argv[2:]), indent=1))
+        _a = sys.argv[2:]
+        print(json.dumps(movers(*_a[:3], days=int(_a[3]) if len(_a) > 3 else 30), indent=1))
     elif cmd == "charts":
-        print(json.dumps(top_charts(*sys.argv[2:])[:10], indent=1))
+        _a = sys.argv[2:]
+        print(json.dumps(top_charts(*_a[:3], num=int(_a[3]) if len(_a) > 3 else 50)[:10], indent=1))
