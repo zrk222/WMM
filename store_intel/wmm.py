@@ -29,6 +29,13 @@ def main(argv):
     elif c=="velocity": import signals; print(json.dumps(signals.velocity(a), indent=1))
     elif c=="elastic":  import signals; print(json.dumps(signals.elasticity(*a), indent=1))
     elif c=="price":    import signals; print(json.dumps(signals.price_insights(), indent=1))
+    elif c=="arbitrage":
+        import arbitrage
+        sf = a[1] if len(a)>1 else "us"
+        print(json.dumps(arbitrage.scan(a[0] if a else None, sf), indent=1)[:2400])
+    elif c=="viral-top": import alpha_viral; print(json.dumps(alpha_viral.top(*(a or [48,10])), indent=1)[:2200])
+    elif c=="viral-hooks": import alpha_viral; print(json.dumps(alpha_viral.hooks(*(a or [15])), indent=1))
+    elif c=="viral-ingest": import alpha_viral; print(json.dumps(alpha_viral.ingest(*(a or [3])), indent=1))
     elif c=="brief":    import signals; print(signals.all_signals(*(a or ["6015","us"])))
     elif c=="serve-mcp":
         import mcp_server

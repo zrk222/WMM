@@ -169,6 +169,21 @@ class AppleMetricsSchedulesRow(TypedDict):
     last_success: str | None
     last_error: str | None
     updated: str
+    stop_at: float | None
+
+
+class ApplePerformanceRefreshesRow(TypedDict):
+    app_id: str
+    id: str
+    event_start: str
+    event_end: str
+    scope: str
+    scope_sha256: str
+    inventory_job_id: str
+    handoff_status: str | None
+    files: str | None
+    files_sha256: str | None
+    created: str
 
 
 class ApprovalsRow(TypedDict):
@@ -1000,6 +1015,17 @@ class ManagedMediaReviewsRow(TypedDict):
     created: str
 
 
+class MarketingReviewEvidenceRow(TypedDict):
+    app_id: str
+    owner: str
+    kind: str
+    id: str
+    scope_id: str
+    data: str
+    hash: str
+    created: str
+
+
 class NativeOwnerReviewIdentityRow(TypedDict):
     app_id: str
     native_owner: str
@@ -1231,6 +1257,27 @@ class RecordsRow(TypedDict):
     updated: str
 
 
+class SearchStoreActionReceiptsRow(TypedDict):
+    app_id: str
+    review_hash: str
+    action_id: str
+    data: str
+    hash: str
+
+
+class SearchTeamAssignmentsRow(TypedDict):
+    app_id: str
+    review_hash: str
+    action_id: str
+    grant_id: str
+    grant_version: int
+    agent_id: str
+    assigned_by: str
+    status: str
+    result: str | None
+    receipt_sha256: str | None
+
+
 class SequenceJobsRow(TypedDict):
     run_id: str
     app_id: str
@@ -1301,6 +1348,35 @@ class SocialRetirementsRow(TypedDict):
     provider: str
     reference: str
     eligible: float
+
+
+class StoreIntelKeywordRanksRow(TypedDict):
+    app_id: str
+    observed_on: str
+    storefront: str
+    keyword: str
+    store_app_id: str
+    rank: int | None
+
+
+class StoreIntelReviewRunsRow(TypedDict):
+    app_id: str
+    observed_at: str
+    storefront: str
+    store_app_id: str
+    sample: int
+    topics: str
+
+
+class StoreIntelSnapshotsRow(TypedDict):
+    app_id: str
+    captured_at: str
+    storefront: str
+    category: str
+    feed: str
+    rank: int
+    store_app_id: str
+    name: str
 
 
 class StorekitFailuresRow(TypedDict):
@@ -1445,6 +1521,16 @@ class VideoProjectRevisionsRow(TypedDict):
     request_key: str
     request_hash: str
     created: str
+
+
+class WorkerJobDependenciesRow(TypedDict):
+    job_id: str
+    owner: str
+    owner_version: int
+    bindings: str
+    bindings_sha256: str
+    claimed_receipts: str | None
+    claimed_receipts_sha256: str | None
 
 
 class WorkflowEventsRow(TypedDict):

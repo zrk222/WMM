@@ -58,6 +58,25 @@ def run(storefront="us", categories=("6015",)):
             for r in ng["ranking"])
     except Exception as e:
         rep += f"\n[niche-grid error: {e}]"
+    try:
+        if w["keyword_app"]:
+            import arbitrage
+            ab = arbitrage.scan(w["keyword_app"], storefront)
+            rep += "\n\n# Strike list\n" + "\n".join(
+                f"- '{s['kw']}' #{s['target_rank']}: {s['name'][:30]} "
+                f"weak {s['weakness_flags']}/3 score {s['strike_score']}"
+                for s in ab["strikes"][:8])
+    except Exception as e:
+        rep += f"\n[arbitrage error: {e}]"
+    try:
+        import alpha_viral
+        vtop = alpha_viral.top(48, 5)
+        if vtop:
+            rep += "\n\n# Viral creative (TikTok, 48h outliers)\n" + "\n".join(
+                f"- outlier x{v['outlier']} views={v['views']:,} shares={v['shares']:,} "
+                f"hook='{(v['hook'] or '')[:40]}'" for v in vtop)
+    except Exception as e:
+        rep += f"\n[viral error: {e}]"
     out = REPORTS / f"nightly_{date}.md"
     out.write_text(rep, encoding="utf-8")
     if al:

@@ -183,7 +183,14 @@ test('pause readback survives projection with explicit effective uncertainty and
       experiment: null,
     },
   };
+  saved.report.next_action = 'Test one change to the upgrade prompt.';
+  saved.report.joined_outcome_advice = {
+    reason: '17 paid out of 55 trial starters.',
+    inputs: ['PostHog', 'RevenueCat'],
+  };
   const notes = JSON.stringify(a.model(saved, {}));
+  assert.match(notes, /17 paid out of 55 trial starters/);
+  assert.match(a.markup(saved), /Test one change to the upgrade prompt/);
   assert.match(notes, /configured PAUSED · effective ACTIVE/);
   assert.match(notes, /retained-hash/);
   assert.match(notes, /charges may arrive later/);
@@ -231,4 +238,116 @@ test('subscription observations are displayed separately from the approved funne
   assert.equal(find('Trial starters who later paid').value, null);
   delete report.first_party_outcomes.report.subscription_observations;
   assert.equal(find('Trial starters who later paid'), undefined);
+});
+
+test('an Apple report takes its UTC dates from the saved campaign and requires a separate storefront', () => {
+  const a = fixture().a;
+  const scope = {
+    scope_id: 'apple',
+    measurement_plan: {
+      measurement_source: 'APPLE_APP_DOWNLOADS',
+      starts_at: '2026-11-19T00:00:00Z',
+      ends_at: '2026-11-26T00:00:00Z',
+    },
+  };
+  const request = { ...values, scope_id: 'apple', monitor_id: '', apple_storefront: 'us' };
+  const selected = a.selection(request, [], [{ id: 'trial' }], [scope]);
+  assert.equal(selected.measurement_window.starts_at, '2026-11-19T00:00:00.000Z');
+  assert.equal(selected.measurement_window.ends_at, '2026-11-26T00:00:00.000Z');
+  assert.equal(selected.apple_storefront, 'US');
+  assert.throws(() =>
+    a.selection({ ...request, apple_storefront: 'USA' }, [], [{ id: 'trial' }], [scope]),
+  );
+  assert.throws(
+    () =>
+      a.selection(
+        { ...request, outcome_receipt_sha256: 'a'.repeat(64) },
+        [],
+        [{ id: 'trial' }],
+        [scope],
+      ),
+    /saved Apple files/,
+  );
+});
+
+test('the private report and PDF distinguish an explicit zero from missing Apple dates', () => {
+  const a = fixture().a;
+  const saved = {
+    id: 'apple-report',
+    hash: 'report-fingerprint',
+    report: {
+      observed_at: '2026-11-29T00:00:00Z',
+      next_action: 'Collect newer Detailed files for the same dates.',
+      source_hash: 'source',
+      monitor: { status: 'NOT_SELECTED' },
+      campaign: { status: 'OFF', retained_commitment_minor: 0, currency: 'USD', receipts: [] },
+      kpi_coverage: { available_rows: 0, unknown_rows: 1 },
+      kpis: { rows: [] },
+      selection: { measurement_window: { starts_at: 'start', ends_at: 'end' } },
+      comparison: { status: 'NO_COMPATIBLE_PREVIOUS_SNAPSHOT', changes: [] },
+      apple_downloads: {
+        territory: 'US',
+        first_time_downloads: null,
+        rows: [
+          {
+            date: '2026-11-19',
+            first_time_downloads: 0,
+            processing_date: '2026-11-21',
+            evidence_status: 'READY_TO_REVIEW',
+            source_sha256: 'apple-file-fingerprint',
+          },
+          {
+            date: '2026-11-20',
+            first_time_downloads: null,
+            processing_date: null,
+            evidence_status: 'NO_FILE',
+          },
+        ],
+        delivery: { delivery_sha256: '<post-fingerprint>' },
+      },
+    },
+  };
+  const model = a.model(saved, {});
+  assert.equal(model.metrics[0].value, null);
+  assert.match(
+    model.notes.join('\n'),
+    /2026-11-19: 0.+Ready to review.+2026-11-21.+apple-file-fingerprint/,
+  );
+  assert.match(model.notes.join('\n'), /2026-11-20: Unknown.+No saved file/);
+  const html = a.markup(saved);
+  assert.match(html, /Total: <strong>Unknown<\/strong>/);
+  assert.match(html, /scope="row">2026-11-19<\/th><td>0<\/td>/);
+  assert.match(html, /&lt;post-fingerprint>/);
+  assert.doesNotMatch(html, /Choose a primary outcome|<post-fingerprint>/);
+});
+
+test('private report shows stale wording safely and recorded effort including zero', () => {
+  const a = fixture().a;
+  const report = {
+    verification_effort: { checks_run: 2, reviews_completed: 1, minutes: 0 },
+    comparison: {
+      verification_effort: { previous: { checks_run: 1, reviews_completed: 0, minutes: 5 } },
+    },
+    stale_claims: {
+      artifacts: [
+        {
+          status: 'STALE',
+          approved_claim_text: '<script>unsafe</script>',
+          url: 'https://example.com/offer',
+        },
+      ],
+    },
+  };
+  const text = a.marketingMarkup(report);
+  assert.match(text, /2 checks, 1 reviews, 0 minutes/);
+  assert.match(text, /Previous recorded effort/);
+  assert.match(text, /&lt;script>/);
+  assert.doesNotMatch(text, /<script>/);
+  assert.match(text, /No public text was changed/);
+  assert.match(
+    a.marketingNotes({
+      verification_effort: { checks_run: null, reviews_completed: null, minutes: null },
+    })[0],
+    /Unknown checks/,
+  );
 });

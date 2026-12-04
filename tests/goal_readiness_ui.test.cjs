@@ -129,6 +129,28 @@ test('nonowner opens only an actionable owner setup explanation', () => {
     false,
   );
 });
+test('each local readiness route needs neither owner nor agent setup', () => {
+  for (const [goal, view, anchor] of [
+    ['research', 'evidence', '#creative-source-library-heading'],
+    ['creative', 'research', '#creative-rendering-heading'],
+    ['measurement', 'results', '#analytics-overview-heading'],
+  ]) {
+    const h = fixture();
+    h.state.goalChoice.id = goal;
+    h.state.workspace.access.members = [];
+    h.c.guidedNavigate = (...args) => h.calls.push(args);
+    h.w.open();
+    assert.deepEqual(h.calls, [[view, anchor]]);
+
+    h.w.open('managed');
+    assert.match(h.calls[1].body, /establish this app/);
+    assert.doesNotMatch(h.calls[1].body, /goal-readiness-form/);
+    h.state.app = 'other';
+    assert.throws(() => h.w.open(), /selected app to finish loading/);
+    assert.equal(h.calls.length, 2);
+  }
+});
+
 test('campaign setup offers all implemented organic channels with no effect or automatic selection', () => {
   const h = fixture();
   h.w.open();
@@ -303,10 +325,11 @@ test('mode choice starts no calls and personal agent opens only existing grant c
   h.c.growthReviewServices = () => ({ current: true });
   h.w.open();
   assert.equal(h.calls.length, 1);
-  assert.equal(h.calls[0].title, 'Choose your agent setup');
+  assert.equal(h.calls[0].title, 'Check campaign connections');
   assert.match(h.calls[0].body, /goal-readiness-mode/);
   assert.match(h.calls[0].body, /Use my personal agent/);
   assert.match(h.calls[0].body, /Check WMM-managed setup/);
+  assert.match(h.calls[0].body, /Check Facebook and Meta accounts/);
   assert.match(h.calls[0].body, /This step starts no work and grants no permission/);
   h.w.repair('external-agent');
   assert.equal(h.calls[1].grant, 'control-grants');
@@ -316,8 +339,8 @@ test('mode choice starts no calls and personal agent opens only existing grant c
   );
   assert.throws(() => h.w.repair('standing-readiness'));
 });
-test('stale or closed initial mode cannot route either execution mode', () => {
-  for (const tool of ['external-agent', 'standing-readiness'])
+test('stale or closed initial setup cannot route its controls', () => {
+  for (const tool of ['campaign-accounts', 'external-agent', 'standing-readiness'])
     for (const kind of ['app', 'version', 'principal', 'goal', 'dialog', 'replaced']) {
       const h = fixture();
       h.w.open();
@@ -377,6 +400,8 @@ test('exception guidance translates supported recovery states without overclaimi
     ['CANCEL_REQUESTED', 'New local work stopped', 'campaign'],
     ['BLOCKED', 'Work is paused', 'connections'],
     ['WAITING_FOR_REPORTS', 'Report rows are not available yet', 'connections'],
+    ['APPLE_CAMPAIGN_FILE_AVAILABLE', 'Apple lists a daily download report', 'apple-analytics'],
+    ['APPLE_REPORT_SETUP_REQUIRED', 'Apple reporting needs setup', 'apple-analytics'],
     ['EXPIRED', 'Permission or connection expired', 'connections'],
     ['EXHAUSTED', 'Approved check limit reached', 'agreement'],
   ]) {
@@ -413,6 +438,89 @@ test('exception panel keeps evidence escaped and renders no panel for absent sta
   assert.match(html, /next due 2026-11-06/);
   assert.match(html, /Source: App Store Connect/);
   assert.match(html, /data-tool="connections"/);
+});
+
+test('delivery uncertainty comes first while only a verified future Apple wait is folded', () => {
+  const { g } = fixture();
+  const watch = {
+    state: 'WAITING_FOR_REPORTS',
+    source: 'App Store Connect',
+    repair_route: 'apple-analytics',
+    monitoring: true,
+  };
+  const rows = [
+    watch,
+    { state: 'BLOCKED', reason: 'Repair an ordinary blocker.' },
+    { state: 'CAMPAIGN_MONITOR_PAUSE_UNAVAILABLE' },
+    { state: 'FUTURE_UNKNOWN_STATE', monitoring: true, reason: 'Keep this uncertainty visible.' },
+  ];
+  const html = g.panel(rows);
+  assert.match(html, /3 items need review/);
+  assert.ok(
+    html.indexOf('Protective pause is unavailable') < html.indexOf('Repair an ordinary blocker'),
+  );
+  assert.ok(
+    html.indexOf('Keep this uncertainty visible') < html.indexOf('<summary>Monitoring · 1'),
+  );
+  assert.ok(
+    html.indexOf('<summary>Monitoring · 1') < html.indexOf('Report rows are not available yet'),
+  );
+  assert.doesNotMatch(g.panel([watch]), /<details>/);
+  for (const row of [
+    { ...watch, monitoring: false },
+    { ...watch, source: 'Another provider' },
+    { ...watch, repair_route: 'connections' },
+  ]) {
+    assert.equal(g.normalize(row).attention, 'review');
+  }
+});
+
+test('campaign warning opens only the exact saved schedule for review', () => {
+  const { g } = fixture();
+  const batch = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const row = {
+    state: 'CAMPAIGN_SCHEDULE_NEEDS_RECONCILIATION',
+    repair_route: 'campaign-schedule',
+    batch_id: batch,
+    reason: 'Delivery is unconfirmed.',
+    next_action: 'Check provider status before retrying.',
+  };
+  const html = g.panel([row]);
+  assert.match(html, /Check whether scheduled work went live/);
+  assert.match(html, /Check provider status before retrying/);
+  assert.match(html, /data-action="campaign-schedule-status"/);
+  assert.match(html, new RegExp('data-batch="' + batch + '"'));
+  assert.doesNotMatch(html, /data-action="campaign-schedule-(activate|off)"/);
+  for (const wrong of [
+    { batch_id: '"><script>' },
+    { repair_route: 'unknown' },
+    { state: 'UNKNOWN' },
+  ]) {
+    assert.doesNotMatch(g.panel([{ ...row, ...wrong }]), /data-batch=|<script>/);
+  }
+});
+
+test('monitor warning opens only an exact saved monitor and never a mutation', () => {
+  const { g } = fixture();
+  const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const row = {
+    state: 'CAMPAIGN_MONITOR_NEEDS_RECONCILIATION',
+    repair_route: 'campaign-monitor',
+    monitor_id: id,
+    next_action: 'Check the saved receipt before assuming the campaign paused.',
+  };
+  const html = g.panel([row]);
+  assert.match(html, /Check the last monitoring result/);
+  assert.match(html, /before assuming the campaign paused/);
+  assert.match(html, new RegExp('data-action="campaign-monitor-status" data-id="' + id + '"'));
+  assert.doesNotMatch(html, /data-action="campaign-monitor-(activate|off)"/);
+  for (const change of [
+    { monitor_id: '<script>' },
+    { repair_route: 'unknown' },
+    { state: 'CAMPAIGN_MONITOR_UNKNOWN' },
+  ]) {
+    assert.doesNotMatch(g.panel([{ ...row, ...change }]), /campaign-monitor-status|<script>/);
+  }
 });
 
 test('missing Facebook credential replaces the historical verified label with a repair', () => {
@@ -602,4 +710,43 @@ test('current campaign packet opens only a matched upstream input and leaves sav
   assert.match(saved, /Historical snapshot/);
   assert.match(saved, /Open current packet/);
   assert.doesNotMatch(saved, /observational-campaign-open|automatic-goal-repair/);
+});
+
+test('verified Apple report wait navigates to the exact panel without any read or reconnect', () => {
+  const h = fixture();
+  const row = {
+    state: 'WAITING_FOR_REPORTS',
+    source: 'App Store Connect',
+    repair_route: 'apple-analytics',
+  };
+  h.state.workspace.workflow = { exceptions: [row] };
+  const navigations = [];
+  h.c.guidedNavigate = (...args) => navigations.push(args);
+  const action = vm.runInContext('goalAction', h.c);
+  const node = {
+    isConnected: true,
+    dataset: { action: 'goal-apple-report-availability', app: 'one', version: '1' },
+  };
+  assert.match(
+    h.g.panel([row]),
+    /data-action="goal-apple-report-availability" data-app="one" data-version="1">Review Apple report availability/,
+  );
+  action(node);
+  assert.deepEqual(navigations, [['connections', '#apple-report-availability-heading']]);
+  action({ ...node, isConnected: false });
+  h.state.app = 'two';
+  action(node);
+  h.state.app = 'one';
+  h.state.workspace.app.version = 2;
+  action(node);
+  h.state.workspace.app.version = 1;
+  h.state.workspace.workflow.exceptions = [{ ...row, source: 'other' }];
+  action(node);
+  assert.equal(navigations.length, 1);
+  assert.deepEqual(h.calls, []);
+  assert.doesNotMatch(h.g.panel([{ ...row, source: 'other' }]), /goal-apple-report-availability/);
+  assert.match(
+    h.g.panel([{ ...row, state: 'APPLE_REPORT_SETUP_REQUIRED' }]),
+    /apple-analytics-open/,
+  );
 });
