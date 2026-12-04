@@ -154,10 +154,26 @@ def require_windows_signature(folder, expected_thumbprint):
         raise ValueError("Missing verified Windows installer and uninstaller publisher signatures")
 
 
+def validate_unsigned_preview(tag: str) -> None:
+    if tag not in {
+        "v0.1.0-preview.11",
+        "v0.1.0-preview.11.1",
+        "v0.1.0-preview.11.1.1",
+        "v0.1.0-preview.11.1.2",
+        "v0.1.0-preview.11.1.3",
+        "v0.1.0-preview.11.1.4",
+        "v0.1.0-preview.11.1.5",
+        "v0.1.0-preview.11.1.6",
+        "v0.1.0-preview.11.2",
+        "v0.1.0-preview.11.2.1",
+        "v0.1.0-preview.11.2.2",
+    }:
+        raise ValueError("Unsigned Windows publication is limited to the explicitly listed Preview 11 tags")
+
+
 def windows_release_notice(folder, tag):
-    if os.environ.get("WMM_UNSIGNED_WINDOWS_PREVIEW10") == "true":
-        if tag != "v0.1.0-preview.10":
-            raise ValueError("Unsigned Windows publication is limited to Preview 10")
+    if os.environ.get("WMM_UNSIGNED_WINDOWS_PREVIEW11") == "true":
+        validate_unsigned_preview(tag)
         lifecycle = json.loads((Path(folder) / "Windows.json").read_text(encoding="utf-8"))["lifecycle"]
         if lifecycle.get("publisher_signature") is not None:
             raise ValueError("Expected an unsigned Windows lifecycle receipt")
@@ -195,6 +211,9 @@ def publish(folder, sha, tag):
         + ". "
         "Automated synthetic installer checks are not human first-use acceptance."
     )
+    changes_file = Path(__file__).resolve().parents[1] / "docs" / "releases" / f"{tag}.md"
+    if changes_file.is_file():
+        notes = changes_file.read_text(encoding="utf-8").strip() + "\n\n" + notes
     gh(
         "release",
         "create",

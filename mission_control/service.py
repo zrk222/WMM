@@ -41,6 +41,15 @@ from .worker import enqueue, jobs
 from .workflow_automation import recommend
 
 
+def _validate_dependent_job(body):
+    if (
+        set(body) != {"action", "data", "request_key", "depends_on_jobs"}
+        or body["action"] not in ("pipeline", "sync")
+        or not isinstance(body["depends_on_jobs"], list)
+    ):
+        raise Invalid("Choose prerequisite jobs for a local pipeline or supported read")
+
+
 def validate_evidence(kind, data, app_id):
     """Validate field presence before kind-specific arithmetic and typed values."""
     if kind not in FIELDS or not isinstance(data, dict):
@@ -159,7 +168,10 @@ class Service:
 
     def _workflow_exceptions(self, app: AppView, viewer: str | None) -> list[dict]:
         """Project only exact current-source exceptions into guided workflow UI."""
+        from .apple_readiness_report import WATCH_REASONS
         from .apple_readiness_report import summary as apple_readiness
+        from .campaign_monitor import watch_monitor_exceptions
+        from .campaign_schedule import watch_schedule_exceptions
         from .weekly_rule_exception import watch_rule_schedule_exception
 
         store_app_id = app.get("data", {}).get("store_app_id")
@@ -172,18 +184,32 @@ class Service:
             if revision is None or revision["version"] != app["version"]:
                 return []
             rule = watch_rule_schedule_exception(db, dict(app), viewer) if viewer else None
-            health = apple_readiness(db, app["id"], store_app_id, now()) if apple else None
-        exceptions = [rule] if rule is not None else []
-        if not isinstance(health, dict) or health.get("read") != "WAITING_FOR_REPORTS":
+            campaigns = watch_schedule_exceptions(db, app["id"], viewer) if viewer else []
+            if viewer:
+                campaigns.extend(watch_monitor_exceptions(db, app["id"], viewer))
+                campaigns.sort(key=lambda item: not item["state"].endswith("_NEEDS_RECONCILIATION"))
+            checked_at = now() if apple else None
+            health = apple_readiness(db, app["id"], store_app_id, checked_at) if checked_at else None
+        exceptions = campaigns + ([rule] if rule is not None else [])
+        if not isinstance(health, dict) or (state := health.get("read")) not in WATCH_REASONS:
             return exceptions
+        due = health.get("next_due")
+        monitoring = (
+            state == "WAITING_FOR_REPORTS"
+            and health.get("schedule") == "ENABLED"
+            and isinstance(due, str)
+            and checked_at is not None
+            and iso_time(due) > iso_time(checked_at)
+        )
         return [
             *exceptions,
             dict(
-                state="WAITING_FOR_REPORTS",
+                state=state,
                 source="App Store Connect",
                 observed_at=health.get("observed_at"),
-                next_due=health.get("next_due"),
-                reason="Apple has not supplied report rows for this verified scheduled read. This does not mean zero activity.",
+                next_due=due,
+                monitoring=monitoring,
+                reason=WATCH_REASONS[state],
                 next_action=health.get("next_action"),
                 repair_route="apple-analytics",
             ),
@@ -416,6 +442,9 @@ class Service:
         if body.get("action") == "sync":
             body = {**body, "data": self.sync_data(app_id, body["data"])}
         args = (self.store, app_id, body.get("action"), body.get("data", {}), body.get("request_key"))
+        if "depends_on_jobs" in body:
+            _validate_dependent_job(body)
+            return enqueue(*args, commit_check=commit_check, depends_on_jobs=body["depends_on_jobs"])
         return enqueue(*args) if commit_check is None else enqueue(*args, commit_check=commit_check)
 
     def sync_data(self, app_id, data):
@@ -436,8 +465,13 @@ class Service:
         if binding["data"].get("provider") == "google_play":
             data = self.play_sync_data(app_id, binding, data)
         if "options" in data:
+            from .apple_analytics import PURCHASES, SUBSCRIPTION_STATE
+
             report_options(binding["data"]["provider"], data["options"])
-            operation = cast(dict[str, object], data["options"])["operation"]
+            options = cast(dict[str, object], data["options"])
+            if options.get("report_family") in (PURCHASES, SUBSCRIPTION_STATE):
+                raise Invalid("Open the owner performance report to read app-scoped commerce metrics")
+            operation = options["operation"]
             if operation in ("subscription_catalog", "launch_versions"):
                 app = self.store.app(app_id)
                 validate_catalog_scope(app, binding["data"])
