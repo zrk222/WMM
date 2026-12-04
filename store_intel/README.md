@@ -1,11 +1,11 @@
-# WMM Store Intel — free reference-equivalent ops
+# WMM Store Intel: free app-store intelligence
 
-Capability-parity clone of example.com built entirely on **free public
+Store intelligence built entirely on **free public
 sources** (iTunes Search/Lookup API, Apple legacy RSS charts, iTunes reviews
 RSS, Meta Ad Library connector slot). Zero paid APIs. All revenue numbers are
-published-formula estimates (`estimate_modeled: true`), unlike closed rivals.
+published-formula estimates (`estimate_modeled: true`), .
 
-| reference capability | Ours | Status |
+| Capability | Ours | Status |
 |---|---|---|
 | App lookup/metadata | `engine.lookup / app_search` (iTunes API) | LIVE |
 | Category top charts | `engine.top_charts / snapshot` (RSS, per-genre+storefront) | LIVE |
@@ -31,7 +31,7 @@ revenue_estimate, app_reviews, aso_audit.
 
 ## Honesty rules baked in
 - Modeled outputs are flagged (`estimate_modeled`) — never presented as actuals.
-- Read-only tool scope; 401 without token (mirrors the reference contract we REA'd).
+- Read-only tool scope; 401 without token (token-gated).
 - Movers require snapshot accumulation — the engine returns `{movers: []}`
   rather than inventing history.
 

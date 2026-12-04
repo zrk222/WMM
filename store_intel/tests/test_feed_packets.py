@@ -204,7 +204,7 @@ class FeedPacketTests(unittest.TestCase):
         }
         packet = fp.build_corpus_packet(CFG, collected, observed_at=NOW)
         out = validate(packet)
-        self.assertEqual(out["corpus"]["source"], "refcorpus")
+        self.assertEqual(out["corpus"]["source"], "UI reference corpus")
         self.assertEqual(out["corpus"]["totals"]["screens"], 340)
         self.assertEqual(out["corpus"]["provenance"], "THIRD_PARTY_REFERENCE")
 

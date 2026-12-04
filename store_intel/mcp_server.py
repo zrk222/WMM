@@ -222,7 +222,7 @@ class H(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args: object) -> None:
         pass
 
-    def do_GET(self):  # mirrors reference contract: GET -> 405
+    def do_GET(self):  # GET -> 405
         self.send_response(405)
         self.send_header("Allow", "POST")
         self.send_header("Content-Length", "0")
