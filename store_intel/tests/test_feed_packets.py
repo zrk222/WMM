@@ -19,12 +19,12 @@ NOW = "2026-12-03T07:00:00+00:00"
 CONTEXT = {"locale": "en-US", "release": "1.0"}
 
 
-def validate(packet):
+def validate(packet: dict) -> dict:
     return fp.validate_in_wmm(packet, CONTEXT)
 
 
 class FeedPacketTests(unittest.TestCase):
-    def test_charts_packet_validates(self):
+    def test_charts_packet_validates(self) -> None:
         collected = {
             "chart_url": "https://itunes.apple.com/us/rss/top-grossing/limit=50/genre=6015/json",
             "category": "6015",
@@ -55,7 +55,7 @@ class FeedPacketTests(unittest.TestCase):
         self.assertEqual(packet["data"]["snapshot"]["phrases"], [])
         self.assertTrue(packet["id"].startswith("charts-111-us-"))
 
-    def test_pricing_packet_validates_with_model_label(self):
+    def test_pricing_packet_validates_with_model_label(self) -> None:
         collected = {
             "source_url": "https://example.com/pricing-capture",
             "ladders": [
@@ -83,17 +83,30 @@ class FeedPacketTests(unittest.TestCase):
         self.assertIn("uncalibrated", out["pricing"]["label"])
         self.assertEqual(out["pricing"]["elasticity"]["n"], 12)
 
-    def test_pricing_requires_data(self):
+    def test_pricing_requires_data(self) -> None:
         with self.assertRaises(ValueError):
-            fp.build_pricing_packet(CFG, {"source_url": "https://example.com", "ladders": [], "elasticity": {"error": "thin chart"}}, observed_at=NOW)
+            fp.build_pricing_packet(
+                CFG,
+                {"source_url": "https://example.com", "ladders": [], "elasticity": {"error": "thin chart"}},
+                observed_at=NOW,
+            )
 
-    def test_niche_grid_packet_validates_warming_rows(self):
+    def test_niche_grid_packet_validates_warming_rows(self) -> None:
         collected = {
             "source_url": "https://example.com/niche-scan",
             "storefront": "us",
             "feed": "top-grossing",
             "rows": [
-                {"category": "6015", "name": "Lifestyle", "concentration_index": 1200, "churn_pct": 8.5, "entrants": 3, "exits": 1, "softness": 68.5, "label_heuristic": "look-first"},
+                {
+                    "category": "6015",
+                    "name": "Lifestyle",
+                    "concentration_index": 1200,
+                    "churn_pct": 8.5,
+                    "entrants": 3,
+                    "exits": 1,
+                    "softness": 68.5,
+                    "label_heuristic": "look-first",
+                },
                 {"category": "6016", "name": "Utilities", "status": "warming", "note": "need 2+ snapshot days"},
             ],
         }
@@ -105,13 +118,24 @@ class FeedPacketTests(unittest.TestCase):
         self.assertIsNone(rows[1]["softness"])
         self.assertEqual(out["niche_grid"]["provenance"], "HEURISTIC_UNVALIDATED")
 
-    def test_alpha_feed_packet_validates(self):
+    def test_alpha_feed_packet_validates(self) -> None:
         collected = {
             "source": "SpyTok public posts",
             "source_url": "https://www.spytok.com/api/frontend/posts",
             "collected_at": NOW,
             "items": [
-                {"date": "2026-12-02", "views": 900000, "likes": 40000, "shares": 9000, "saves": 3000, "comments": 800, "outlier": 55.2, "hook_text": "POV your planner talks back", "sound": "original audio", "link": "https://www.spytok.com/post/1"}
+                {
+                    "date": "2026-12-02",
+                    "views": 900000,
+                    "likes": 40000,
+                    "shares": 9000,
+                    "saves": 3000,
+                    "comments": 800,
+                    "outlier": 55.2,
+                    "hook_text": "POV your planner talks back",
+                    "sound": "original audio",
+                    "link": "https://www.spytok.com/post/1",
+                }
             ],
         }
         packet = fp.build_alpha_feed_packet(CFG, collected, observed_at=NOW)
@@ -119,13 +143,25 @@ class FeedPacketTests(unittest.TestCase):
         self.assertEqual(out["alpha_feed"]["items"][0]["outlier"], 55.2)
         self.assertEqual(out["alpha_feed"]["provenance"], "THIRD_PARTY_DISCOVERY_INPUT")
 
-    def test_arbitrage_packet_validates(self):
+    def test_arbitrage_packet_validates(self) -> None:
         collected = {
             "source_url": "https://itunes.apple.com/search",
             "keyword_app": "111",
             "storefront": "us",
             "strikes": [
-                {"kw": "habit tracker", "target_rank": 3, "app_id": "42", "name": "Rival", "lifetime_ratings": 900, "reviews_per_day": 0.4, "last_updated": "2026-06-01", "stale_days": 185, "weakness_flags": 3, "you_rank": 5, "strike_score": 38.0}
+                {
+                    "kw": "habit tracker",
+                    "target_rank": 3,
+                    "app_id": "42",
+                    "name": "Rival",
+                    "lifetime_ratings": 900,
+                    "reviews_per_day": 0.4,
+                    "last_updated": "2026-06-01",
+                    "stale_days": 185,
+                    "weakness_flags": 3,
+                    "you_rank": 5,
+                    "strike_score": 38.0,
+                }
             ],
         }
         packet = fp.build_arbitrage_packet(CFG, collected, observed_at=NOW)
@@ -133,7 +169,7 @@ class FeedPacketTests(unittest.TestCase):
         self.assertEqual(out["arbitrage"]["strikes"][0]["weakness_flags"], 3)
         self.assertEqual(out["arbitrage"]["strikes"][0]["you_rank"], 5)
 
-    def test_review_topics_packet_validates(self):
+    def test_review_topics_packet_validates(self) -> None:
         collected = {
             "source_url": "https://itunes.apple.com/us/rss/customerreviews/id=111/json",
             "app_id": "111",
@@ -151,12 +187,20 @@ class FeedPacketTests(unittest.TestCase):
         self.assertEqual(out["review_topics"]["loves"][0]["topic"], "streak")
         self.assertEqual(out["review_topics"]["sample"], 120)
 
-    def test_corpus_packet_validates(self):
+    def test_corpus_packet_validates(self) -> None:
         collected = {
             "source_url": "https://mobbin.com/explore/mobile",
             "stats": {"apps_total": 12, "screens_total": 340, "images_total": 340},
             "last_run": "2026-12-03T05:00:00",
-            "screens": [{"screen_id": "scr-1", "app_name": "Some App", "first_seen": "2026-12-01", "last_seen": "2026-12-03", "source_route": "/explore/mobile"}],
+            "screens": [
+                {
+                    "screen_id": "scr-1",
+                    "app_name": "Some App",
+                    "first_seen": "2026-12-01",
+                    "last_seen": "2026-12-03",
+                    "source_route": "/explore/mobile",
+                }
+            ],
         }
         packet = fp.build_corpus_packet(CFG, collected, observed_at=NOW)
         out = validate(packet)
@@ -164,7 +208,7 @@ class FeedPacketTests(unittest.TestCase):
         self.assertEqual(out["corpus"]["totals"]["screens"], 340)
         self.assertEqual(out["corpus"]["provenance"], "THIRD_PARTY_REFERENCE")
 
-    def test_validator_rejects_bad_section_content(self):
+    def test_validator_rejects_bad_section_content(self) -> None:
         collected = {
             "chart_url": "https://itunes.apple.com/us/rss/top-grossing/limit=50/genre=6015/json",
             "category": "6015",
@@ -177,7 +221,13 @@ class FeedPacketTests(unittest.TestCase):
         from mission_control.common import Invalid
 
         bad = dict(packet)
-        bad["data"] = {"release": "1.0", "snapshot": dict(packet["data"]["snapshot"], charts=dict(packet["data"]["snapshot"]["charts"], source_ids=["not-a-source"]))}
+        bad["data"] = {
+            "release": "1.0",
+            "snapshot": dict(
+                packet["data"]["snapshot"],
+                charts=dict(packet["data"]["snapshot"]["charts"], source_ids=["not-a-source"]),
+            ),
+        }
         with self.assertRaises(Invalid):
             validate(bad)
         bad2 = dict(packet)
@@ -187,7 +237,7 @@ class FeedPacketTests(unittest.TestCase):
         with self.assertRaises(Invalid):
             validate(bad2)
 
-    def test_envelope_shape(self):
+    def test_envelope_shape(self) -> None:
         collected = {
             "chart_url": "https://itunes.apple.com/us/rss/top-grossing/limit=50/genre=6015/json",
             "category": "6015",

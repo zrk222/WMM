@@ -77,14 +77,21 @@ def _feed_source(feed, url, summary, observed, coverage="COMPLETE"):
     return _source("feed-%s" % feed, url, excerpt, observed, coverage)
 
 
-def build_charts_packet(config, collected, observed_at=None, request_id=None):
+def build_charts_packet(
+    config: dict, collected: dict, observed_at: str | None = None, request_id: str | None = None
+) -> dict:
     """collected: {chart_url, snapshots: [{ts, rows: [{rank, app_id, name, price}]}],
     movers: engine.movers() output or None}."""
     observed = _observed(observed_at)
     snaps = []
     for snap in list(collected.get("snapshots") or [])[:MAX_CHART_SNAPSHOTS]:
         rows = [
-            {"rank": int(r["rank"]), "app_id": str(r["app_id"]), "name": str(r["name"])[:120], "price": float(r.get("price") or 0)}
+            {
+                "rank": int(r["rank"]),
+                "app_id": str(r["app_id"]),
+                "name": str(r["name"])[:120],
+                "price": float(r.get("price") or 0),
+            }
             for r in list(snap.get("rows") or [])[:MAX_CHART_ROWS]
         ]
         snaps.append({"ts": str(snap["ts"]), "rows": rows})
@@ -112,7 +119,9 @@ def build_charts_packet(config, collected, observed_at=None, request_id=None):
     return _packet(config, observed, snapshot, "charts", request_id)
 
 
-def build_pricing_packet(config, collected, observed_at=None, request_id=None):
+def build_pricing_packet(
+    config: dict, collected: dict, observed_at: str | None = None, request_id: str | None = None
+) -> dict:
     """collected: {source_url, ladders: signals.price_insights() rows, elasticity:
     signals.elasticity() output or None}."""
     observed = _observed(observed_at)
@@ -152,7 +161,9 @@ def build_pricing_packet(config, collected, observed_at=None, request_id=None):
     return _packet(config, observed, snapshot, "pricing", request_id)
 
 
-def build_niche_grid_packet(config, collected, observed_at=None, request_id=None):
+def build_niche_grid_packet(
+    config: dict, collected: dict, observed_at: str | None = None, request_id: str | None = None
+) -> dict:
     """collected: {source_url, storefront, feed, rows: niche_grid.grid() ranking rows}."""
     observed = _observed(observed_at)
     rows = []
@@ -191,7 +202,9 @@ def build_niche_grid_packet(config, collected, observed_at=None, request_id=None
     return _packet(config, observed, snapshot, "niche_grid", request_id)
 
 
-def build_alpha_feed_packet(config, collected, observed_at=None, request_id=None):
+def build_alpha_feed_packet(
+    config: dict, collected: dict, observed_at: str | None = None, request_id: str | None = None
+) -> dict:
     """collected: {source, source_url, collected_at, items: alpha_viral.top() rows}."""
     observed = _observed(observed_at)
     items = []
@@ -228,7 +241,9 @@ def build_alpha_feed_packet(config, collected, observed_at=None, request_id=None
     return _packet(config, observed, snapshot, "alpha_feed", request_id)
 
 
-def build_arbitrage_packet(config, collected, observed_at=None, request_id=None):
+def build_arbitrage_packet(
+    config: dict, collected: dict, observed_at: str | None = None, request_id: str | None = None
+) -> dict:
     """collected: {source_url, keyword_app, storefront, strikes: arbitrage.scan() rows}."""
     observed = _observed(observed_at)
     strikes = []
@@ -266,7 +281,9 @@ def build_arbitrage_packet(config, collected, observed_at=None, request_id=None)
     return _packet(config, observed, snapshot, "arbitrage", request_id)
 
 
-def build_review_topics_packet(config, collected, observed_at=None, request_id=None):
+def build_review_topics_packet(
+    config: dict, collected: dict, observed_at: str | None = None, request_id: str | None = None
+) -> dict:
     """collected: {source_url, app_id, window: {from, to}, topics: ops_enhance.mine_topics() output}."""
     observed = _observed(observed_at)
     topics = collected["topics"]
@@ -283,8 +300,7 @@ def build_review_topics_packet(config, collected, observed_at=None, request_id=N
     source = _feed_source(
         "review_topics",
         collected["source_url"],
-        "%d review(s) mined: %d loved topics, %d gripes"
-        % (int(topics.get("sample") or 0), len(loves), len(gripes)),
+        "%d review(s) mined: %d loved topics, %d gripes" % (int(topics.get("sample") or 0), len(loves), len(gripes)),
         observed,
     )
     snapshot = _base(config, observed, [source])
@@ -300,7 +316,9 @@ def build_review_topics_packet(config, collected, observed_at=None, request_id=N
     return _packet(config, observed, snapshot, "review_topics", request_id)
 
 
-def build_corpus_packet(config, collected, observed_at=None, request_id=None):
+def build_corpus_packet(
+    config: dict, collected: dict, observed_at: str | None = None, request_id: str | None = None
+) -> dict:
     """collected: {source_url, stats: mobbin_corpus.stats(), last_run, screens: paged rows}."""
     observed = _observed(observed_at)
     stats = collected["stats"]
@@ -320,7 +338,11 @@ def build_corpus_packet(config, collected, observed_at=None, request_id=None):
         "corpus",
         collected["source_url"],
         "corpus totals: %d apps, %d screens, %d images"
-        % (int(stats.get("apps_total") or 0), int(stats.get("screens_total") or 0), int(stats.get("images_total") or 0)),
+        % (
+            int(stats.get("apps_total") or 0),
+            int(stats.get("screens_total") or 0),
+            int(stats.get("images_total") or 0),
+        ),
         observed,
     )
     snapshot = _base(config, observed, [source])
@@ -339,12 +361,12 @@ def build_corpus_packet(config, collected, observed_at=None, request_id=None):
     return _packet(config, observed, snapshot, "corpus", request_id)
 
 
-def pack_envelope(config, packet):
+def pack_envelope(config: dict, packet: dict) -> dict:
     """Input for: python -m mission_control.agent_cli call --origin ... --use-grant"""
     return envelope(config.get("wmm_app_id", ""), packet)
 
 
-def validate_in_wmm(packet, context):
+def validate_in_wmm(packet: dict, context: dict) -> dict:
     """Run WMM's own validator when executed inside the WMM repo."""
     from mission_control.market_research import validate_snapshot
 
