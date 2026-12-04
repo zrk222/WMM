@@ -107,7 +107,7 @@ def rpc(msg):
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     def log_message(self,*a): pass
-    def do_GET(self):  # mirrors reference contract: GET -> 405
+    def do_GET(self):  # GET -> 405
         self.send_response(405); self.send_header("Allow","POST")
         self.send_header("Content-Length","0"); self.end_headers()
     def do_POST(self):

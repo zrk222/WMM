@@ -2,17 +2,16 @@
 """wmm_full.py — WMM full-stack MCP for daily internal use.
 
 One server, every WMM intelligence capability, JSON-RPC 2.0 over HTTP at
-/api/mcp. Follows the reference doctrine (docs/rea/reference-dev-clone-map.md):
+/api/mcp. Access model:
   - initialize + tools/list open (self-discovery for any AI client)
   - tools/call gated by bearer key (shown once, hint persisted)
   - per-user keys with hint + last_used tracking
   - multi-client config generators (Claude JSON / Codex TOML / Cursor JSON)
 
-Capability domains (22 tools):
+Capability domains (21 tools):
   store-intel : lookup, search, charts, movers, revenue, reviews, aso
   alpha       : viral top/hooks/sounds/share, reddit spikes, featuring,
                 tiktok velocity, promo radar, autocomplete demand
-  corpus      : refcorpus harvest + stats
   ops         : nightly run, niche grid, arbitrage, signals brief
   hygiene     : library breach check
   meta        : health, keys, config generators
@@ -109,14 +108,6 @@ TOOLS = [
     dict(name="demand_expand", domain="alpha", readonly=True,
          description="Autocomplete-demand expansion of seed terms with competition scores",
          args={"seeds": "array[string]*", "storefront": "string=us"}),
-
-    # ---- corpus ----
-    dict(name="refcorpus_harvest", domain="corpus", readonly=True,
-         description="One polite refcorpus SSR harvest (screens/apps/image-links, metadata only)",
-         args={"routes": "int=9"}),
-    dict(name="refcorpus_stats", domain="corpus", readonly=True,
-         description="Corpus summary: screens/apps/images totals + sample apps",
-         args={}),
 
     # ---- ops ----
     dict(name="nightly_run", domain="ops", readonly=True,
@@ -295,10 +286,6 @@ def call_tool(name: str, args: dict) -> dict:
     if name == "demand_expand":
         import alpha_demand; return {"candidates": alpha_demand.expand(
             args["seeds"], args.get("storefront", "us"))[:20]}
-    if name == "refcorpus_harvest":
-        import refcorpus_corpus; return refcorpus_corpus.harvest(int(args.get("routes", 9)))
-    if name == "refcorpus_stats":
-        import refcorpus_corpus; return refcorpus_corpus.stats()
     if name == "nightly_run":
         import nightly; return nightly.run(args.get("storefront", "us"))
     if name == "niche_softness":
@@ -340,7 +327,7 @@ def rpc(msg: dict, authed_digest: str | None) -> dict:
                    "serverInfo": {"name": "wmm-full-intel", "version": "2.0.0"},
                    "instructions":
                        "WMM full-stack intelligence: store-intel, viral alpha, "
-                       "refcorpus corpus, ops automation, breach hygiene. "
+                       "ops automation, breach hygiene. "
                        "Enumerate tools/list; everything read-only internally."})
     if method == "ping":
         return ok({})
@@ -438,7 +425,7 @@ def main():
     elif cmd == "serve":
         port = int(sys.argv[2]) if len(sys.argv) > 2 else 8890
         print(f"WMM full MCP -> http://127.0.0.1:{port}/api/mcp "
-              f"({len(TOOLS)} tools, reference-doctrine gates)  Ctrl+C stops")
+              f"({len(TOOLS)} tools, gated calls)  Ctrl+C stops")
         ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
     else:
         print(__doc__)
