@@ -113,7 +113,9 @@ class SignalsLabelTests(unittest.TestCase):
         )
         con.commit()
         con.close()
-        row = signals.price_insights()[0]
+        rows = signals.price_insights()
+        assert isinstance(rows, list)
+        row = rows[0]
         self.assertAlmostEqual(row["median"], 29.99)
         self.assertIn("strategy_label_heuristic", row)
         self.assertNotIn("strategy", row)
