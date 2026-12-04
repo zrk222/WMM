@@ -321,7 +321,7 @@ def _validate_intent_clusters(rows, phrases, source_ids):
     return result
 
 
-def _section_number(value, label, minimum=0, maximum=None):
+def _section_number(value: object, label: str, minimum: float | None = 0, maximum: float | None = None) -> int | float:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
         raise Invalid(label + " must be a finite number")
     if minimum is not None and value < minimum:
@@ -363,7 +363,7 @@ def _chart_row(row, label):
 
 def _chart_move(row, label, fields):
     exact(row, fields)
-    out = {
+    out: dict[str, object] = {
         "app_id": required(str(row["app_id"]), label + " app id", 20),
         "name": required(row["name"], label + " name", 120),
     }
