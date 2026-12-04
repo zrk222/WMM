@@ -178,6 +178,9 @@ mission_control/worker.py
 mission_control/worker_dependencies.py
 store_intel/dashboard.py
 store_intel/engine.py
+store_intel/experiment_draft.py
+store_intel/feed_packets.py
+store_intel/market_packet.py
 store_intel/mcp_server.py
 store_intel/niche_grid.py
 store_intel/nightly.py
@@ -185,6 +188,8 @@ store_intel/ops_enhance.py
 store_intel/pierce.py
 store_intel/revenue.py
 store_intel/signals.py
+store_intel/tests/test_feed_packets.py
+store_intel/tests/test_market_packet.py
 store_intel/tests/test_store_intel.py
 store_intel/wmm.py
 tests/campaign_paid_schedule_browser.py
@@ -264,6 +269,7 @@ tests/test_licensing_plain.py
 tests/test_linkedin_render_contract.py
 tests/test_linux_vault.py
 tests/test_market_growth_next_action.py
+tests/test_market_research_feed_sections.py
 tests/test_marketing_review.py
 tests/test_measurement_connectors.py
 tests/test_measurement_economics.py
