@@ -363,7 +363,10 @@ def _chart_row(row, label):
 
 def _chart_move(row, label, fields):
     exact(row, fields)
-    out = {"app_id": required(str(row["app_id"]), label + " app id", 20), "name": required(row["name"], label + " name", 120)}
+    out = {
+        "app_id": required(str(row["app_id"]), label + " app id", 20),
+        "name": required(row["name"], label + " name", 120),
+    }
     for key in ("rank_then", "rank_now", "delta"):
         if key in fields:
             value = row[key]
@@ -387,10 +390,22 @@ def _validate_charts(section, source_ids):
         exact(movers, {"window_days", "from", "to", "movers", "entrants", "exits"})
         movers = dict(
             window_days=int(_section_number(movers["window_days"], "Mover window", minimum=1, maximum=365)),
-            **{"from": required(movers["from"], "Mover window start", 40), "to": required(movers["to"], "Mover window end", 40)},
-            movers=[_chart_move(row, "Chart mover", {"app_id", "name", "rank_then", "rank_now", "delta"}) for row in _unique_rows(movers["movers"], 25, "Chart movers")],
-            entrants=[_chart_move(row, "Chart entrant", {"app_id", "name", "rank_now"}) for row in _unique_rows(movers["entrants"], 25, "Chart entrants")],
-            exits=[_chart_move(row, "Chart exit", {"app_id", "name", "rank_then"}) for row in _unique_rows(movers["exits"], 25, "Chart exits")],
+            **{
+                "from": required(movers["from"], "Mover window start", 40),
+                "to": required(movers["to"], "Mover window end", 40),
+            },
+            movers=[
+                _chart_move(row, "Chart mover", {"app_id", "name", "rank_then", "rank_now", "delta"})
+                for row in _unique_rows(movers["movers"], 25, "Chart movers")
+            ],
+            entrants=[
+                _chart_move(row, "Chart entrant", {"app_id", "name", "rank_now"})
+                for row in _unique_rows(movers["entrants"], 25, "Chart entrants")
+            ],
+            exits=[
+                _chart_move(row, "Chart exit", {"app_id", "name", "rank_then"})
+                for row in _unique_rows(movers["exits"], 25, "Chart exits")
+            ],
         )
     return dict(
         category=required(section["category"], "Chart category", 8),
@@ -407,13 +422,27 @@ def _validate_pricing(section, source_ids):
     exact(section, {"ladders", "elasticity", "label", "source_ids"})
     ladders = []
     for row in _unique_rows(section["ladders"], 10, "Price ladders"):
-        exact(row, {"app_id", "n_skus", "median", "quartiles", "spread", "entry_price", "top_price", "strategy_label_heuristic"})
+        exact(
+            row,
+            {
+                "app_id",
+                "n_skus",
+                "median",
+                "quartiles",
+                "spread",
+                "entry_price",
+                "top_price",
+                "strategy_label_heuristic",
+            },
+        )
         ladders.append(
             dict(
                 app_id=required(str(row["app_id"]), "Ladder app id", 20),
                 n_skus=int(_section_number(row["n_skus"], "Ladder SKU count")),
                 median=_section_number(row["median"], "Ladder median"),
-                quartiles=[_section_number(q, "Ladder quartile") for q in _unique_rows(row["quartiles"], 6, "Ladder quartiles")],
+                quartiles=[
+                    _section_number(q, "Ladder quartile") for q in _unique_rows(row["quartiles"], 6, "Ladder quartiles")
+                ],
                 spread=_section_number(row["spread"], "Ladder spread"),
                 entry_price=_section_number(row["entry_price"], "Ladder entry price"),
                 top_price=_section_number(row["top_price"], "Ladder top price"),
@@ -424,7 +453,9 @@ def _validate_pricing(section, source_ids):
     if elasticity is not None:
         exact(elasticity, {"pearson_rank_vs_logratings", "beta", "n", "note"})
         elasticity = dict(
-            pearson_rank_vs_logratings=_section_number(elasticity["pearson_rank_vs_logratings"], "Elasticity correlation", minimum=-1, maximum=1),
+            pearson_rank_vs_logratings=_section_number(
+                elasticity["pearson_rank_vs_logratings"], "Elasticity correlation", minimum=-1, maximum=1
+            ),
             beta=_section_number(elasticity["beta"], "Elasticity beta", minimum=None),
             n=int(_section_number(elasticity["n"], "Elasticity sample")),
             note=required(elasticity["note"], "Elasticity note", 500),
@@ -442,7 +473,20 @@ def _validate_niche_grid(section, source_ids):
     exact(section, {"storefront", "feed", "rows", "source_ids"})
     rows = []
     for row in _unique_rows(section["rows"], MAX_SECTION_ROWS, "Niche grid rows"):
-        exact(row, {"category", "name", "status", "concentration_index", "churn_pct", "entrants", "exits", "softness", "label_heuristic"})
+        exact(
+            row,
+            {
+                "category",
+                "name",
+                "status",
+                "concentration_index",
+                "churn_pct",
+                "entrants",
+                "exits",
+                "softness",
+                "label_heuristic",
+            },
+        )
         status = row["status"]
         if status not in ("ready", "warming"):
             raise Invalid("Niche row status must be ready or warming")
@@ -451,11 +495,17 @@ def _validate_niche_grid(section, source_ids):
                 category=required(row["category"], "Niche category", 8),
                 name=required(row["name"], "Niche name", 80),
                 status=status,
-                concentration_index=None if row["concentration_index"] is None else _section_number(row["concentration_index"], "Niche concentration"),
-                churn_pct=None if row["churn_pct"] is None else _section_number(row["churn_pct"], "Niche churn", maximum=100),
+                concentration_index=None
+                if row["concentration_index"] is None
+                else _section_number(row["concentration_index"], "Niche concentration"),
+                churn_pct=None
+                if row["churn_pct"] is None
+                else _section_number(row["churn_pct"], "Niche churn", maximum=100),
                 entrants=None if row["entrants"] is None else int(_section_number(row["entrants"], "Niche entrants")),
                 exits=None if row["exits"] is None else int(_section_number(row["exits"], "Niche exits")),
-                softness=None if row["softness"] is None else _section_number(row["softness"], "Niche softness", minimum=None),
+                softness=None
+                if row["softness"] is None
+                else _section_number(row["softness"], "Niche softness", minimum=None),
                 label_heuristic=_section_text(row["label_heuristic"], "Niche heuristic label", 40),
             )
         )
@@ -501,7 +551,22 @@ def _validate_arbitrage(section, source_ids):
     exact(section, {"keyword_app", "storefront", "strikes", "source_ids"})
     strikes = []
     for row in _unique_rows(section["strikes"], 12, "Arbitrage strikes"):
-        exact(row, {"kw", "target_rank", "app_id", "name", "lifetime_ratings", "reviews_per_day", "last_updated", "stale_days", "weakness_flags", "you_rank", "strike_score"})
+        exact(
+            row,
+            {
+                "kw",
+                "target_rank",
+                "app_id",
+                "name",
+                "lifetime_ratings",
+                "reviews_per_day",
+                "last_updated",
+                "stale_days",
+                "weakness_flags",
+                "you_rank",
+                "strike_score",
+            },
+        )
         strikes.append(
             dict(
                 kw=required(row["kw"], "Strike keyword", 120),
@@ -513,7 +578,9 @@ def _validate_arbitrage(section, source_ids):
                 last_updated=_section_text(row["last_updated"], "Strike update date", 10),
                 stale_days=_section_number(row["stale_days"], "Strike staleness"),
                 weakness_flags=int(_section_number(row["weakness_flags"], "Strike weakness flags", maximum=3)),
-                you_rank=None if row["you_rank"] is None else int(_section_number(row["you_rank"], "Own rank", minimum=1)),
+                you_rank=None
+                if row["you_rank"] is None
+                else int(_section_number(row["you_rank"], "Own rank", minimum=1)),
                 strike_score=_section_number(row["strike_score"], "Strike score"),
             )
         )
@@ -542,7 +609,10 @@ def _validate_review_topics(section, source_ids):
         app_id=required(str(section["app_id"]), "Reviewed app id", 20),
         sample=int(_section_number(section["sample"], "Review sample")),
         window=dict(
-            **{"from": required(section["window"]["from"], "Review window start", 40), "to": required(section["window"]["to"], "Review window end", 40)}
+            **{
+                "from": required(section["window"]["from"], "Review window start", 40),
+                "to": required(section["window"]["to"], "Review window end", 40),
+            }
         ),
         loves=[_topic_row(row, "Loved") for row in _unique_rows(section["loves"], 12, "Loved topics")],
         gripes=[_topic_row(row, "Gripe") for row in _unique_rows(section["gripes"], 12, "Gripe topics")],
@@ -570,7 +640,9 @@ def _validate_corpus(section, source_ids):
     return dict(
         source=required(section["source"], "Corpus source name", 40),
         attribution=required(section["attribution"], "Corpus attribution", 200),
-        totals={key: int(_section_number(section["totals"][key], "Corpus " + key)) for key in ("apps", "screens", "images")},
+        totals={
+            key: int(_section_number(section["totals"][key], "Corpus " + key)) for key in ("apps", "screens", "images")
+        },
         last_run=_section_text(section["last_run"], "Corpus last run", 40),
         screens=screens,
         source_ids=_section_refs(section["source_ids"], source_ids, "Corpus sources"),
