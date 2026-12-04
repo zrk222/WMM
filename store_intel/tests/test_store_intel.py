@@ -18,14 +18,14 @@ def _seed(db, days_and_orders, category="6015", feed="top-grossing", sf="us"):
 
 
 class MoversTests(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = pathlib.Path(tempfile.mkdtemp())
         self._db = engine.DB
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         engine.DB = self._db
 
-    def test_riser_and_faller_caught_oldest_vs_latest(self):
+    def test_riser_and_faller_caught_oldest_vs_latest(self) -> None:
         base = [f"A{i}" for i in range(1, 13)]
         mid = base[:]; mid.insert(1, mid.pop(11))      # A12 -> rank 2
         last = mid[:]; last.insert(0, last.pop(11))    # A11 -> rank 1
@@ -39,24 +39,24 @@ class MoversTests(unittest.TestCase):
         self.assertTrue(all(m["name"] for m in res["movers"]))
         self.assertLess(by["A1"]["delta"], 0)          # faller still reported
 
-    def test_single_snapshot_returns_note_not_invented_history(self):
+    def test_single_snapshot_returns_note_not_invented_history(self) -> None:
         _seed(self.tmp / "t.db", [(0, ["A", "B"])])
         res = engine.movers("6015", "top-grossing", "us", 30)
         self.assertEqual(res["movers"], [])
         self.assertIn("at least 2 snapshots", res["note"])
 
-    def test_entrants_and_exits(self):
+    def test_entrants_and_exits(self) -> None:
         _seed(self.tmp / "t.db", [(5, ["A", "B", "C"]), (0, ["A", "D", "B"])])
         res = engine.movers("6015", "top-grossing", "us", 30)
         self.assertEqual([e["app_id"] for e in res["entrants"]], ["D"])
         self.assertEqual([e["app_id"] for e in res["exits"]], ["C"])
 
-    def test_window_excludes_old_snapshots(self):
+    def test_window_excludes_old_snapshots(self) -> None:
         _seed(self.tmp / "t.db", [(40, ["A", "B"]), (3, ["B", "A"]), (0, ["B", "A"])])
         res = engine.movers("6015", "top-grossing", "us", 7)
         self.assertEqual(res["movers"], [])            # in-window ranks unchanged
 
-    def test_alert_default_window_sees_two_daily_snapshots(self):
+    def test_alert_default_window_sees_two_daily_snapshots(self) -> None:
         _seed(self.tmp / "t.db", [(1, ["A", "B", "C", "D"]), (0, ["D", "A", "B", "C"])])
         ops_enhance.ALERTS_CFG = self.tmp / "alerts.json"
         res = ops_enhance.movers_alerts(threshold=1)
@@ -64,7 +64,7 @@ class MoversTests(unittest.TestCase):
 
 
 class RevenueTests(unittest.TestCase):
-    def test_labelled_modeled_and_uncalibrated(self):
+    def test_labelled_modeled_and_uncalibrated(self) -> None:
         out = revenue.revenue_estimate([{"app_id": "x", "rank": 1}])
         self.assertTrue(out["estimate_modeled"])
         self.assertFalse(out["calibrated"])
@@ -72,15 +72,15 @@ class RevenueTests(unittest.TestCase):
 
 
 class SignalsLabelTests(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = pathlib.Path(tempfile.mkdtemp())
         self._db = engine.DB
         signals.DB = self.tmp / "t.db"
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         engine.DB = self._db
 
-    def test_market_has_no_concentration_verdict(self):
+    def test_market_has_no_concentration_verdict(self) -> None:
         order = [f"A{i}" for i in range(1, 11)]
         _seed(signals.DB, [(2, order), (0, order)])
         res = signals.market()
@@ -88,7 +88,7 @@ class SignalsLabelTests(unittest.TestCase):
         self.assertIn("rank_weight_concentration_index", res)
         self.assertIn("not market share", res["label"])
 
-    def test_price_median_is_true_median_and_label_marked_heuristic(self):
+    def test_price_median_is_true_median_and_label_marked_heuristic(self) -> None:
         con = engine.init_db() if False else __import__("sqlite3").connect(signals.DB)
         con.execute("CREATE TABLE web_pierce(ts TEXT, app_id TEXT, storefront TEXT, payload TEXT)")
         con.execute("INSERT INTO web_pierce VALUES (?,?,?,?)", ("t", "1", "us", json.dumps(
@@ -101,14 +101,14 @@ class SignalsLabelTests(unittest.TestCase):
 
 
 class PierceGateTests(unittest.TestCase):
-    def test_off_by_default(self):
+    def test_off_by_default(self) -> None:
         os.environ.pop(pierce.ENABLE_ENV, None)
         with self.assertRaises(pierce.ExperimentalDisabled):
             pierce.appstore_web("1")
         with self.assertRaises(pierce.ExperimentalDisabled):
             pierce.play_scout("com.example")
 
-    def test_enabled_parses_fixture_without_network(self):
+    def test_enabled_parses_fixture_without_network(self) -> None:
         page = '{"ratingValue":4.6,"reviewCount":1200} "nameOfInAppPurchase":"Pro","price":9.99 , "nameOfInAppPurchase":"Max","price":49.99'
         real = pierce._get
         pierce._get = lambda url: page  # bypass network (and the gate inside _get)
@@ -119,12 +119,12 @@ class PierceGateTests(unittest.TestCase):
         self.assertEqual(out["median_iap_price"], 29.99)
         self.assertEqual(out["parse_quality"], "partial-experimental")
 
-    def test_user_agent_is_honest(self):
+    def test_user_agent_is_honest(self) -> None:
         self.assertNotIn("Mozilla", pierce.UA["User-Agent"])
 
 
 class NicheAndSurfaceTests(unittest.TestCase):
-    def test_niche_grid_uses_relabelled_fields_and_no_verdicts(self):
+    def test_niche_grid_uses_relabelled_fields_and_no_verdicts(self) -> None:
         import niche_grid
         tmp = pathlib.Path(tempfile.mkdtemp())
         order = [f"A{i}" for i in range(1, 11)]
@@ -143,7 +143,7 @@ class NicheAndSurfaceTests(unittest.TestCase):
         self.assertNotIn("verdict", row)
         self.assertNotIn("hhi", row)
 
-    def test_mcp_has_no_play_deep_tool_and_cli_has_no_play_deep_command(self):
+    def test_mcp_has_no_play_deep_tool_and_cli_has_no_play_deep_command(self) -> None:
         import mcp_server
         names = {t["name"] for t in mcp_server.TOOLS}
         self.assertNotIn("play_deep_track", names)
@@ -153,13 +153,13 @@ class NicheAndSurfaceTests(unittest.TestCase):
 
 
 class ImportTests(unittest.TestCase):
-    def test_nightly_and_dashboard_import_without_play_module(self):
+    def test_nightly_and_dashboard_import_without_play_module(self) -> None:
         import importlib
         for name in ("nightly", "dashboard"):
             importlib.import_module(name)
         self.assertNotIn("play_deep", sys.modules)
 
-    def test_nightly_run_with_mocked_network(self):
+    def test_nightly_run_with_mocked_network(self) -> None:
         import nightly
         tmp = pathlib.Path(tempfile.mkdtemp())
         engine.DB = tmp / "i.db"; ops_enhance.ALERTS_CFG = tmp / "a.json"; ops_enhance.KW_DB = tmp / "k.db"
