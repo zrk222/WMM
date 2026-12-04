@@ -7,6 +7,7 @@ from collections.abc import Callable
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
+from sqlite3 import Connection
 from typing import cast
 
 from .common import Invalid, canonical, digest, now, uid
@@ -42,6 +43,17 @@ def decoded(row):
     if digest(result["data"]) != result["hash"]:
         raise Invalid("Analytics configuration integrity differs; reconnect")
     return result
+
+
+def check_web_scope(db: Connection, app: str, data: dict) -> None:
+    """Recheck the app's website, release and locale before native research."""
+    if data["provider"] == "openseo":
+        from .openseo_read import assert_app_scope
+
+        row = db.execute("SELECT data FROM apps WHERE id=?", (app,)).fetchone()
+        if not row:
+            raise Invalid("App workspace not found")
+        assert_app_scope(data, json.loads(row[0]))
 
 
 class Insights:
@@ -111,6 +123,8 @@ class Insights:
         if not isinstance(body, dict):
             raise Invalid("Use the guided analytics setup")
         data = config({key: value for key, value in body.items() if key != "version"})
+        with connection(self.store.path) as db:
+            check_web_scope(db, app, data)
         with LOCK:
             candidate, old = self.stage_candidate(app, data, body)
             try:
@@ -172,6 +186,7 @@ class Insights:
         sid = candidate["id"]
         with connection(self.store.path) as db:
             db.execute("BEGIN IMMEDIATE")
+            check_web_scope(db, app, data)
             latest_row = db.execute(
                 "SELECT * FROM insight_sources WHERE app_id=? AND provider=?", (app, data["provider"])
             ).fetchone()
@@ -334,6 +349,7 @@ class Insights:
         current = time.time()
         db.execute("BEGIN IMMEDIATE")
         row = self.row(db, app, sid)
+        check_web_scope(db, app, row["data"])
         if row["status"] in ("DISCONNECTED", "CLEANUP_REQUIRED"):
             raise Invalid("Reconnect before reading this source")
         if row["lease"] > current:
@@ -402,6 +418,7 @@ class Insights:
         """Discard stale results and store current evidence in the supplied transaction."""
         db.execute("BEGIN IMMEDIATE")
         current = self.row(db, app, row["id"])
+        check_web_scope(db, app, row["data"])
         if (
             current["version"] != row["version"]
             or current["hash"] != row["hash"]
@@ -414,22 +431,26 @@ class Insights:
             "UPDATE insight_sources SET lease=0,status=?,last_error=?,updated=? WHERE app_id=? AND id=?",
             (status, error, now(), app, row["id"]),
         )
+        reply = {"status": status, "error": error, "report": result}
         if result is not None:
-            self.report(db, app, row, result)
+            reply["report_id"] = self.report(db, app, row, result)
         audit(db, app, "insights.read", {"id": row["id"], "status": status})
-        return {"status": status, "error": error, "report": result}
+        return reply
 
     def report(self, db, app, row, result):
         """Persist sanitized provider evidence and keep a bounded per-source history."""
         result = dict(result, source_version=row["version"], configuration_hash=row["hash"])
+        report_id = uid()
         db.execute(
             "INSERT INTO insight_reports VALUES(?,?,?,?,?,?,?)",
-            (app, uid(), row["id"], row["provider"], canonical(result), digest(result), now()),
+            (app, report_id, row["id"], row["provider"], canonical(result), digest(result), now()),
         )
         db.execute(
             "DELETE FROM insight_reports WHERE app_id=? AND source_id=? AND id NOT IN (SELECT id FROM insight_reports WHERE app_id=? AND source_id=? ORDER BY rowid DESC LIMIT 100)",
             (app, row["id"], app, row["id"]),
         )
+
+        return report_id
 
     def update_events(self, app, sid, body):
         """Reuse one app's existing protected key; explicit read consent tests the new version."""

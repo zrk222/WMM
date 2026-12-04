@@ -55,6 +55,69 @@ def descriptor(
 
 
 OPERATIONS = {
+    "marketing-review.index-artifact": descriptor(
+        "POST",
+        "/marketing-review/index-artifact",
+        "WRITE_LOCAL_EVIDENCE",
+        ("scope_id", "id", "url", "approved_claim_text", "claim_ids", "published_at"),
+    ),
+    "marketing-review.claims": descriptor("POST", "/marketing-review/claims", "READ_PRIVATE_LOCAL_DATA", ("scope_id",)),
+    "marketing-review.check-artifact": descriptor(
+        "POST", "/marketing-review/check-artifact", "READ_OWNED_PROVIDER_STATUS", ("scope_id", "id", "hash")
+    ),
+    "marketing-review.effort": descriptor(
+        "POST",
+        "/marketing-review/effort",
+        "WRITE_LOCAL_EVIDENCE",
+        ("scope_id", "id", "occurred_at", "checks_run", "reviews_completed", "minutes", "evidence_sha256", "note"),
+    ),
+    "marketing-review.change": descriptor(
+        "POST",
+        "/marketing-review/change",
+        "WRITE_LOCAL_EVIDENCE",
+        ("scope_id", "id", "title", "shipped_at", "shipment_sha256", "claim_ids"),
+    ),
+    "marketing-review.topics": descriptor("POST", "/marketing-review/topics", "READ_PRIVATE_LOCAL_DATA", ("scope_id",)),
+    "marketing-review.prepare-demo": descriptor(
+        "POST",
+        "/marketing-review/prepare-demo",
+        "WRITE_LOCAL_PLAN",
+        (
+            "scope_id",
+            "id",
+            "change_id",
+            "change_hash",
+            "brief_id",
+            "brief_hash",
+            "hook_review",
+            "study_id",
+            "study_hash",
+            "channel",
+        ),
+    ),
+    "marketing-review.demo-status": descriptor(
+        "POST", "/marketing-review/demo-status", "READ_PRIVATE_LOCAL_DATA", ("scope_id", "id", "hash", "publication_id")
+    ),
+    "marketing-review.retention": descriptor(
+        "POST",
+        "/marketing-review/retention",
+        "WRITE_LOCAL_EVIDENCE",
+        (
+            "scope_id",
+            "id",
+            "demo_id",
+            "demo_hash",
+            "source_id",
+            "days",
+            "observed_at",
+            "coverage_from",
+            "coverage_through",
+            "complete",
+            "source_event_count",
+            "source_receipt_sha256",
+            "events",
+        ),
+    ),
     "observational-campaign.register": descriptor(
         "POST", "/observational-campaign/register", "WRITE_LOCAL_PLAN", ACTION_FIELDS["register"]["required"]
     ),
@@ -341,6 +404,20 @@ OPERATIONS = {
     "growth.save": descriptor(
         "POST", "/subscription-growth/entries", "WRITE_LOCAL_EVIDENCE", ("id", "manifest_version", "kind", "data")
     ),
+    "search.plan.execute": descriptor(
+        "POST", "/search-plan/execute", "WRITE_LOCAL_EVIDENCE", optional=("review_hash", "action_id")
+    ),
+    "web.research.read": descriptor(
+        "POST", "/insights/{resource_id}/web-read", "READ_OWNED_PROVIDER_STATUS", ("confirm_read",), (), True
+    ),
+    "web.research.save": descriptor(
+        "POST",
+        "/insights/{resource_id}/save-web-evidence",
+        "WRITE_LOCAL_EVIDENCE",
+        ("id", "manifest_version", "report_id"),
+        (),
+        True,
+    ),
     "customer.history": descriptor("GET", "/customer-workflows", "READ_PRIVATE_LOCAL_DATA"),
     "customer.save": descriptor(
         "POST", "/customer-workflows", "WRITE_LOCAL_EVIDENCE", ("id", "manifest_version", "data")
@@ -433,7 +510,11 @@ OPERATIONS = {
         "POST", "/production/briefs/save", "WRITE_LOCAL_PLAN", ("data",), ("id", "version")
     ),
     "handoff.create": descriptor(
-        "POST", "/agent-handoffs", "WRITE_LOCAL_PLAN", ("job_id", "recipient", "operations", "expires")
+        "POST",
+        "/agent-handoffs",
+        "WRITE_LOCAL_PLAN",
+        ("job_id", "recipient", "operations", "expires"),
+        ("depends_on_jobs",),
     ),
     "handoff.resume": descriptor(
         "POST", "/agent-handoffs/{resource_id}/resume", "READ_PRIVATE_LOCAL_DATA", ("version", "payload_hash"), (), True
@@ -510,6 +591,7 @@ def catalog() -> dict[str, object]:
     from .market_research import agent_contract as market_contract
     from .marketing_ontology import ontology
     from .packaging_contract import agent_contract as packaging_contract
+    from .web_search_evidence import agent_contract as web_search_contract
 
     value["domain_contracts"] = {
         "app_sales_funnel": agent_contract(),
@@ -518,6 +600,7 @@ def catalog() -> dict[str, object]:
         "content_packaging": packaging_contract(),
     }
     cast(dict[str, object], value["domain_contracts"])["market_research"] = market_contract()
+    cast(dict[str, object], value["domain_contracts"])["web_search_evidence"] = web_search_contract()
     return dict(value, catalog_sha256=digest(value))
 
 

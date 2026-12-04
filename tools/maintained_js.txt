@@ -59,6 +59,7 @@ mission_control/static/mmp-import-model.js
 mission_control/static/mmp-import-model.mjs
 mission_control/static/observational-campaign.mjs
 mission_control/static/onesignal-setup.js
+mission_control/static/openseo-scope.mjs
 mission_control/static/operation-feedback.js
 mission_control/static/organic-policy.js
 mission_control/static/organic-research.js
@@ -92,6 +93,7 @@ mission_control/static/workflow-telemetry.js
 tests/activity_timeline_ui.test.cjs
 tests/analytics_inventory.test.mjs
 tests/apple_ads_acquisition_ui.test.cjs
+tests/apple_analytics_ui.test.cjs
 tests/automation_agreement_ui.test.cjs
 tests/campaign_monitor_ui.test.cjs
 tests/campaign_owner_report_ui.test.cjs
@@ -102,14 +104,18 @@ tests/es_module_graph.test.cjs
 tests/feature_library_types.test.mjs
 tests/goal_journey.test.cjs
 tests/goal_readiness_ui.test.cjs
+tests/growth_review.test.cjs
 tests/managed_media.test.cjs
+tests/measured_post.test.cjs
 tests/measurement_results_ui.test.cjs
 tests/mmp_import_model.test.mjs
+tests/openseo_evidence_ui.test.cjs
 tests/operation_feedback.test.cjs
 tests/organic_research_ui.test.cjs
 tests/page_reporting.test.cjs
 tests/process_status_ui.test.cjs
 tests/publication_ui.test.cjs
+tests/social_access_ui.test.cjs
 tests/weekly_operation_ui.test.cjs
 tests/wmm_hero_vendor.test.mjs
 tests/workflow_telemetry.test.cjs

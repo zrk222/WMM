@@ -264,14 +264,35 @@ class ReleaseTests(unittest.TestCase):
             with self.subTest(thumbprint=thumbprint, timestamp=timestamp), self.assertRaises(ValueError):
                 release.validate_signing_config(thumbprint, timestamp)
 
-    def test_unsigned_preview_10_is_explicit_and_scoped(self):
-        with patch.dict(os.environ, WMM_UNSIGNED_WINDOWS_PREVIEW10="true"):
-            self.assertIn("unsigned", release.windows_release_notice(self.folder, "v0.1.0-preview.10"))
-            with self.assertRaisesRegex(ValueError, "limited to Preview 10"):
-                release.windows_release_notice(self.folder, "v0.1.0-preview.11")
+    def test_unsigned_preview_11_is_explicit_and_scoped(self) -> None:
+        with patch.dict(os.environ, WMM_UNSIGNED_WINDOWS_PREVIEW11="true"):
+            self.assertIn("unsigned", release.windows_release_notice(self.folder, "v0.1.0-preview.11"))
+            self.assertIn("unsigned", release.windows_release_notice(self.folder, "v0.1.0-preview.11.1"))
+            self.assertIn("unsigned", release.windows_release_notice(self.folder, "v0.1.0-preview.11.1.1"))
+            self.assertIn("unsigned", release.windows_release_notice(self.folder, "v0.1.0-preview.11.1.2"))
+            self.assertIn("unsigned", release.windows_release_notice(self.folder, "v0.1.0-preview.11.1.3"))
+            self.assertIn("unsigned", release.windows_release_notice(self.folder, "v0.1.0-preview.11.1.4"))
+            self.assertIn("unsigned", release.windows_release_notice(self.folder, "v0.1.0-preview.11.1.5"))
+            self.assertIn("unsigned", release.windows_release_notice(self.folder, "v0.1.0-preview.11.1.6"))
+            self.assertIn("unsigned", release.windows_release_notice(self.folder, "v0.1.0-preview.11.2"))
+            self.assertIn("unsigned", release.windows_release_notice(self.folder, "v0.1.0-preview.11.2.1"))
+            self.assertIn("unsigned", release.windows_release_notice(self.folder, "v0.1.0-preview.11.2.2"))
+            for tag in (
+                "v0.1.0-preview.10",
+                "v0.1.0-preview.11.1.7",
+                "v0.1.0-preview.11.2.3",
+                "v0.1.0-preview.11.3",
+                "v0.1.0-preview.12",
+                "v0.1.0",
+            ):
+                with (
+                    self.subTest(tag=tag),
+                    self.assertRaisesRegex(ValueError, "limited to the explicitly listed Preview 11"),
+                ):
+                    release.windows_release_notice(self.folder, tag)
             self.mark_signed_fixture()
             with self.assertRaisesRegex(ValueError, "unsigned Windows lifecycle receipt"):
-                release.windows_release_notice(self.folder, "v0.1.0-preview.10")
+                release.windows_release_notice(self.folder, "v0.1.0-preview.11")
 
     def test_signed_release_requires_exact_publisher_and_bytes(self):
         with self.assertRaisesRegex(ValueError, "Configure"):
@@ -327,6 +348,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertFalse(any(c[0] == "release" for c in self.calls))
 
     def test_upload_failure_preserves_draft_and_never_clobbers(self):
+        tag = "v0.1.0-preview.11.2.2"
         self.mark_signed_fixture()
         add_provenance(self.folder)
         self.calls, self.refs = [], []
@@ -347,8 +369,15 @@ class ReleaseTests(unittest.TestCase):
             patch.object(release, "gh", failed_upload),
             self.assertRaises(RuntimeError),
         ):
-            release.publish(self.folder, SHA, TAG)
-        self.assertTrue(any(c[:2] == ("release", "create") and "--draft" in c for c in self.calls))
+            release.publish(self.folder, SHA, tag)
+        create = next(call for call in self.calls if call[:2] == ("release", "create"))
+        self.assertIn("--draft", create)
+        body = create[create.index("--notes") + 1]
+        changes = (Path(__file__).resolve().parents[1] / "docs" / "releases" / f"{tag}.md").read_text(encoding="utf-8")
+        self.assertTrue(changes.strip())
+        self.assertTrue(body.startswith(changes.strip() + "\n\n"))
+        self.assertIn("release-attestation.sigstore.json", body)
+        self.assertIn("publisher signatures were verified", body)
         self.assertFalse(any(c[:2] == ("release", "edit") for c in self.calls))
         self.assertNotIn("--clobber", str(self.calls))
 
