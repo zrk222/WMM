@@ -9,20 +9,17 @@ from pathlib import Path
 from mission_control.common import Invalid
 from mission_control.growth_review_store import GrowthReviews
 from mission_control.store import Store
-
 from tests.test_market_research import STAMP, fixture
 
 
-def with_sections(body):
+def with_sections(body: dict) -> dict:
     body = copy.deepcopy(body)
     snapshot = body["data"]["snapshot"]
     snapshot["charts"] = {
         "category": "6015",
         "feed": "top-grossing",
         "storefront": "us",
-        "snapshots": [
-            {"ts": STAMP, "rows": [{"rank": 1, "app_id": "42", "name": "Rival", "price": 0.0}]}
-        ],
+        "snapshots": [{"ts": STAMP, "rows": [{"rank": 1, "app_id": "42", "name": "Rival", "price": 0.0}]}],
         "movers": {
             "window_days": 30,
             "from": "2026-10-01T00:00:00",
@@ -152,7 +149,7 @@ def with_sections(body):
 
 
 class FeedSectionTests(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.store = Store(Path(self.tmp.name) / "market.sqlite", seed=False)
         self.store.save_app(
@@ -161,10 +158,10 @@ class FeedSectionTests(unittest.TestCase):
         self.stamp = datetime.fromisoformat(STAMP)
         self.work = GrowthReviews(self.store, lambda: self.stamp)
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         self.tmp.cleanup()
 
-    def test_all_sections_survive_save_and_list(self):
+    def test_all_sections_survive_save_and_list(self) -> None:
         row = self.work.save("sample-one", with_sections(fixture()))
         snapshot = self.work.list("sample-one")["history"][0]["data"]["snapshot"]
         for key in ("charts", "pricing", "niche_grid", "alpha_feed", "arbitrage", "review_topics", "corpus"):
@@ -179,12 +176,12 @@ class FeedSectionTests(unittest.TestCase):
         self.assertEqual(snapshot["corpus"]["totals"]["screens"], 340)
         self.assertEqual(row["kind"], "MARKET_RESEARCH")
 
-    def test_section_readout_hash_stable_and_analysis_intact(self):
-        row = self.work.save("sample-one", with_sections(fixture()))
+    def test_section_readout_hash_stable_and_analysis_intact(self) -> None:
+        self.work.save("sample-one", with_sections(fixture()))
         readout = self.work.list("sample-one")["history"][0]["readout"]
         self.assertEqual(readout["analysis"]["state"], "OBSERVED")
 
-    def test_rejects_bad_section(self):
+    def test_rejects_bad_section(self) -> None:
         body = with_sections(fixture())
         body["data"]["snapshot"]["charts"]["source_ids"] = ["missing-source"]
         with self.assertRaises(Invalid):
