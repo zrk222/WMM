@@ -130,8 +130,8 @@ def with_sections(body: dict) -> dict:
         "source_ids": ["src-1"],
     }
     snapshot["corpus"] = {
-        "source": "Mobbin",
-        "attribution": "metadata + transform-links only; content © Mobbin",
+        "source": "UI reference corpus",
+        "attribution": "metadata + transform-links only; content © its respective owners",
         "totals": {"apps": 12, "screens": 340, "images": 340},
         "last_run": STAMP,
         "screens": [

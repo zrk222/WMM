@@ -189,7 +189,7 @@ class FeedPacketTests(unittest.TestCase):
 
     def test_corpus_packet_validates(self) -> None:
         collected = {
-            "source_url": "https://mobbin.com/explore/mobile",
+            "source_url": "https://example.com/explore/mobile",
             "stats": {"apps_total": 12, "screens_total": 340, "images_total": 340},
             "last_run": "2026-12-03T05:00:00",
             "screens": [
@@ -204,7 +204,7 @@ class FeedPacketTests(unittest.TestCase):
         }
         packet = fp.build_corpus_packet(CFG, collected, observed_at=NOW)
         out = validate(packet)
-        self.assertEqual(out["corpus"]["source"], "Mobbin")
+        self.assertEqual(out["corpus"]["source"], "UI reference corpus")
         self.assertEqual(out["corpus"]["totals"]["screens"], 340)
         self.assertEqual(out["corpus"]["provenance"], "THIRD_PARTY_REFERENCE")
 

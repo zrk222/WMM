@@ -10,7 +10,7 @@ populates from the latest entry carrying each section.
 Honest labelling: chart ranks are Apple marketing-chart positions, price and
 elasticity figures are modeled and uncalibrated, niche and strike scores are
 unvalidated heuristics, alpha items are third-party discovery input, and the
-corpus is Mobbin reference material under its own name. No builder invents
+corpus is third-party reference material under its own name. No builder invents
 demand, volume, difficulty or revenue.
 """
 
@@ -33,7 +33,7 @@ PRICING_LABEL = (
     "Modeled, uncalibrated estimates from rank-based heuristics and regex-parsed "
     "price pages. Never measured revenue; do not quote as fact or in marketing copy."
 )
-CORPUS_ATTRIBUTION = "metadata + transform-links only; content © Mobbin"
+CORPUS_ATTRIBUTION = "metadata + transform-links only; content © its respective owners"
 
 
 def _observed(observed_at):
@@ -319,7 +319,7 @@ def build_review_topics_packet(
 def build_corpus_packet(
     config: dict, collected: dict, observed_at: str | None = None, request_id: str | None = None
 ) -> dict:
-    """collected: {source_url, stats: mobbin_corpus.stats(), last_run, screens: paged rows}."""
+    """collected: {source_url, stats: corpus stats, last_run, screens: paged rows}."""
     observed = _observed(observed_at)
     stats = collected["stats"]
     screens = [
@@ -347,7 +347,7 @@ def build_corpus_packet(
     )
     snapshot = _base(config, observed, [source])
     snapshot["corpus"] = {
-        "source": "Mobbin",
+        "source": "UI reference corpus",
         "attribution": CORPUS_ATTRIBUTION,
         "totals": {
             "apps": int(stats.get("apps_total") or 0),
