@@ -34,7 +34,7 @@ section_header("A. MODULE INVENTORY")
 MODULES = ["engine", "revenue", "audit", "ops_enhance", "pierce", "play_deep",
            "alpha_viral", "alpha_social", "alpha_demand", "signals",
            "niche_grid", "arbitrage", "nightly", "dashboard", "mcp_server",
-           "wmm_full", "mobbin_corpus", "library_breaches", "wmm"]
+           "wmm_full", "library_breaches", "wmm"]
 sys.path.insert(0, str(ROOT))
 os.chdir(ROOT)
 for m in MODULES:
@@ -61,9 +61,6 @@ import sqlite3  # noqa: E402
 EXPECTED = {
     "snapshots": ">0 rows (feeds movers)",
     "viral_posts": "spytok corpus",
-    "mobbin_screens": "179 expected",
-    "mobbin_apps": "398 expected",
-    "mobbin_images": "857 expected",
     "web_pierce": "rocket-money pierce",
     "play_history": "spotify/myfitnesspal",
     "iap_history": "promo baselines",

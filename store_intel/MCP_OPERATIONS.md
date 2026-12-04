@@ -1,9 +1,8 @@
 # WMM Full-Stack MCP — Operations Guide
 
-**One command. Twenty-three tools. Every intelligence capability you own.**
-`wmm_full.py` fronts the entire stack — store intel, viral alpha, Mobbin
-corpus, ops automation, breach hygiene — as a single same-origin MCP at
-`/api/mcp`, following the Bencho doctrine: open self-discovery, gated
+**One command. Twenty-one tools. Every intelligence capability you own.**
+`wmm_full.py` fronts the entire stack — store intel, viral alpha, ops automation, breach hygiene — as a single same-origin MCP at
+`/api/mcp`, with open self-discovery, gated
 execution, shown-once keys.
 
 ---
@@ -36,7 +35,7 @@ python wmm_full.py revoke wmm_9smP      # revoke by hint prefix
 python wmm_full.py config http://127.0.0.1:8890/api/mcp   # client configs
 ```
 
-Key model (Bencho-style): server stores only the **sha256** of your key plus
+Key model: server stores only the **sha256** of your key plus
 a display `hint` + `last_used` + call counter. Lose the raw key → revoke and
 re-issue. `.wmm_full.key` on disk holds the active dev key (git-ignored).
 
@@ -68,13 +67,12 @@ irm -Method POST http://127.0.0.1:8890/api/mcp -ContentType application/json `
     "params":{"name":"app_lookup","arguments":{"app_id":"324684580"}}}'
 ```
 
-## 4. The 23 tools (by domain)
+## 4. The 21 tools (by domain)
 
 | Domain | Tools |
 |---|---|
 | **store-intel** (7) | `app_lookup` · `app_search` · `charts_snapshot` · `movers` · `revenue_estimate` · `app_reviews` · `aso_audit` |
 | **alpha** (8) | `viral_top` · `viral_hooks` · `viral_sounds` · `viral_share` · `viral_ingest` · `featuring_check` · `promo_radar` · `demand_expand` |
-| **corpus** (2) | `mobbin_harvest` · `mobbin_stats` |
 | **ops** (4) | `nightly_run` · `niche_softness` · `arbitrage_scan` · `signals_brief` |
 | **hygiene** (1) | `breach_check` — live OSV point-queries |
 | **meta** (1) | `health` — db tables, engine, disk, uptime |
@@ -82,8 +80,7 @@ irm -Method POST http://127.0.0.1:8890/api/mcp -ContentType application/json `
 Compose flows like:
 1. `viral_ingest` → `viral_top` (fresh creatives first)
 2. `movers` → `arbitrage_scan` (who's weak where you're rising)
-3. `mobbin_harvest` → then eyeball `mobbin_stats` for UI receipts
-4. End of week: `signals_brief` + `niche_softness` (Morning Brief)
+3. End of week: `signals_brief` + `niche_softness` (Morning Brief)
 
 ## 5. RPC contract (for scripting)
 
@@ -103,7 +100,7 @@ irm -Method POST http://127.0.0.1:8890/api/mcp -ContentType application/json `
     -Headers @{authorization="Bearer $key"} -Body '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"health","arguments":{}}}'
 ```
 Watch: `sensor_engine` (rust preferred), `tables` (should list 10: snapshots,
-viral_posts, mobbin_*, play_history, web_pierce, iap_history,
+viral_posts, play_history, web_pierce, iap_history,
 reddit_baseline), `disk_free_gb` (>5 OK). Breach checks run at MCP level too —
 pins like `requests==2.31.0` will actively flag their advisories.
 
@@ -124,11 +121,11 @@ pins like `requests==2.31.0` will actively flag their advisories.
 
 ```
 wmm_full.py
- ├─ TOOLS[]            # 23 entries: name/domain/args contract (source of truth)
+ ├─ TOOLS[]            # 21 entries: name/domain/args contract (source of truth)
  ├─ issue_key/find_key # sha256-at-rest, hint-only display, shown-once
  ├─ call_tool()        # direct dispatch into engine/revenue/audit/alpha_*/
- │                     #   mobbin_corpus/nightly/niche_grid/arbitrage/signals/
+ │                     #   nightly/niche_grid/arbitrage/signals/
  │                     #   library_breaches — no copy-pasted logic, all reuse
- ├─ rpc()              # Bencho doctrine: open list, gated call, friendly errs
+ ├─ rpc()              # open list, gated call, friendly errs
  └─ Handler            # JSON-RPC over HTTP, batch, rate-limit, key-touch
 ```
