@@ -4,7 +4,7 @@
 WMM-first. No spend. Play scraping and pierce.py dropped. Modeled revenue stays labeled "modeled" and out of UI or marketing claims. Nothing here is deployed or pushed. docs/rea rewording is out until Rick asks.
 
 ## Set 1: WMM integration (branch store-intel-hardening, 2 local commits on monkey-app)
-- migrations/0004_store_intel.sql: three tables keyed to apps(id), per-app scoping.
+- migrations/0010_store_intel.sql: three tables keyed to apps(id), per-app scoping.
 - store_intel_contract.py: pure rules (ids, bounds, movers, topics, ASO audit, revenue model).
 - store_intel_transport.py: fixed Apple iTunes/RSS URLs through providers.read_json, validated parts only.
 - store_intel_store.py: StoreIntel (snapshot, movers, track_keyword, review_topics, aso_audit, revenue_model), 100k row bound, unknown app writes nothing.

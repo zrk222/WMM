@@ -7,12 +7,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 # The browser profile provisions Chromium and the local render runtime and runs
-# both owner-bound OneSignal journeys, creative batches, organic research and
-# exact-approved publication with retained synthetic desktop/mobile evidence.
+# both owner-bound OneSignal journeys, creative batches, organic research,
+# exact-approved publication, private campaign reports and shared action states.
 # All backend tests and native/package jobs are retained; Windows uses duration-based assignment.
 # One Ubuntu shard also runs the isolated native Secret Service acceptance.
 BASELINES = {
-    ".github/workflows/checks.yml": "e17530b08625e2fed876fa8ec83436dd83521061a00d975774328237bea97f5f",
+    ".github/workflows/checks.yml": "488ae0f953b17760811ce71be0e3e81d13421a13bd79582305112f2c44f506cc",
     ".github/workflows/platform-checks.yml": "8f2b207e65ac21434b6476c18d7c8d1e4da90315f8f6fd9f64eb6ca59cb2eb2a",
     ".github/workflows/desktop-packages.yml": "bec9c46515b7bf94c9571992787a9bf51bb6a3df51e5d4c4a638bc2fc8d51e07",
 }
@@ -54,13 +54,16 @@ class CurrentCandidateCITests(unittest.TestCase):
         self.assertIn("path: .factory/multichannel/browser/", browser)
         self.assertIn("retention-days: 3", browser)
         self.assertIn(
-            "python -m unittest tests.test_insights_history_browser tests.test_observational_campaign_browser -v",
+            "python -m unittest tests.test_insights_history_browser tests.test_observational_campaign_browser tests.test_action_buttons_browser -v",
             browser,
         )
         self.assertIn("python tools/test_owner_onboarding_browser.py", browser)
         self.assertIn("python tools/test_goal_journey_browser.py", browser)
         self.assertIn("python tools/test_install_report_browser.py", browser)
         self.assertIn("python tools/test_campaign_monitor_browser.py", browser)
+        self.assertIn("python tools/test_apple_analytics_browser.py", browser)
+        self.assertIn("python tools/test_campaign_owner_report_browser.py", browser)
+        self.assertIn(".factory/paid-pause-readback/owner-report-browser.json", browser)
         self.assertIn("python tools/test_organic_taste_browser.py", browser)
         self.assertIn("python tools/test_goal_packet_history_browser.py", browser)
         self.assertIn("python tools/test_weekly_review_actions_browser.py", browser)
@@ -99,8 +102,21 @@ class CurrentCandidateCITests(unittest.TestCase):
         )
         self.assertNotIn("playwright install", maintained)
         requirements = (ROOT / "docs/requirements-report-types.txt").read_text(encoding="utf-8")
-        for dependency in ("playwright==1.57.0", "PyMuPDF==1.27.2.2", "PyJWT==2.15.1", "cryptography==49.0.0"):
+        for dependency in ("playwright==1.57.0", "PyJWT==2.15.1", "cryptography==49.0.0"):
             self.assertIn(dependency + " --hash=sha256:", requirements)
+
+    def test_browser_profile_provisions_the_shared_pinned_pdf_reader_and_japanese_font(self) -> None:
+        text = (ROOT / ".github/workflows/checks.yml").read_text(encoding="utf-8")
+        browser = text.split("  browser:\n", 1)[1].split("  windows:\n", 1)[0]
+        self.assertIn("--require-hashes --no-deps --only-binary :all: -r docs/requirements-report-pdf.txt", browser)
+        self.assertIn("fonts-noto-cjk", browser)
+        self.assertIn("python tools/test_client_dashboard_browser.py", browser)
+        self.assertIn("python tools/test_page_reporting_browser.py", browser)
+        self.assertIn("python tools/test_growth_review_ui_browser.py", browser)
+        maintained = (ROOT / "docs/requirements-report-types.txt").read_text(encoding="utf-8")
+        pdf = (ROOT / "docs/requirements-report-pdf.txt").read_text(encoding="utf-8")
+        self.assertIn("-r requirements-report-pdf.txt", maintained)
+        self.assertRegex(pdf, r"(?m)^PyMuPDF==1\.27\.2\.2 --hash=sha256:[0-9a-f]{64}(?: |$)")
 
     def test_native_library_types_run_with_pinned_local_tooling(self):
         text = (ROOT / ".github/workflows/checks.yml").read_text(encoding="utf-8")
@@ -120,7 +136,7 @@ class CurrentCandidateCITests(unittest.TestCase):
         events = text.split("on:\n", 1)[1].split("concurrency:", 1)[0]
         self.assertEqual(
             events.strip(),
-            "push:\n    branches: [main]\n  pull_request:\n  workflow_dispatch:\n    inputs:\n      base_sha:\n        description: Exact reviewed main base SHA for a bot-created update branch\n        required: true\n        type: string",
+            "push:\n    branches: [main]\n    paths-ignore:\n      - '**.md'\n  pull_request:\n    paths-ignore:\n      - '**.md'\n  workflow_dispatch:\n    inputs:\n      base_sha:\n        description: Exact reviewed main base SHA for a bot-created update branch\n        required: true\n        type: string",
         )
 
     def test_bot_dispatch_requires_an_exact_checked_base_without_waiving_ratchets(self):

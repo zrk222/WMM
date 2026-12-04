@@ -57,7 +57,7 @@ Each row mirrors a closed descriptor in `mission_control/operation_catalog.py`.
 | `growth.history` | `GET` | `/subscription-growth/history` | `READ_PRIVATE_LOCAL_DATA` | - | - | - |
 | `growth.read` | `GET` | `/subscription-growth` | `READ_PRIVATE_LOCAL_DATA` | - | - | - |
 | `growth.save` | `POST` | `/subscription-growth/entries` | `WRITE_LOCAL_EVIDENCE` | `id`, `manifest_version`, `kind`, `data` | - | - |
-| `handoff.create` | `POST` | `/agent-handoffs` | `WRITE_LOCAL_PLAN` | `job_id`, `recipient`, `operations`, `expires` | - | - |
+| `handoff.create` | `POST` | `/agent-handoffs` | `WRITE_LOCAL_PLAN` | `job_id`, `recipient`, `operations`, `expires` | `depends_on_jobs` | - |
 | `handoff.resume` | `POST` | `/agent-handoffs/{resource_id}/resume` | `READ_PRIVATE_LOCAL_DATA` | `version`, `payload_hash` | - | - |
 | `hypit.plan` | `POST` | `/production/hypit-plan` | `READ_PRIVATE_EXECUTION_PLAN` | `data` | - | - |
 | `hypit.queue` | `POST` | `/production/hypit-renders` | `QUEUE_LOCAL_PREPARATION` | `data`, `request_key` | - | - |
@@ -75,6 +75,15 @@ Each row mirrors a closed descriptor in `mission_control/operation_catalog.py`.
 | `ios.timeline.queue` | `POST` | `/ios-timeline/queue` | `QUEUE_LOCAL_PREPARATION` | `project_id`, `revision`, `project_hash`, `request_key` | - | - |
 | `job.cancel` | `POST` | `/jobs/{resource_id}/cancel` | `CANCEL_LOCAL_JOB` | - | - | - |
 | `jobs.read` | `GET` | `/jobs` | `READ_PRIVATE_LOCAL_DATA` | - | - | - |
+| `marketing-review.change` | `POST` | `/marketing-review/change` | `WRITE_LOCAL_EVIDENCE` | `scope_id`, `id`, `title`, `shipped_at`, `shipment_sha256`, `claim_ids` | - | - |
+| `marketing-review.check-artifact` | `POST` | `/marketing-review/check-artifact` | `READ_OWNED_PROVIDER_STATUS` | `scope_id`, `id`, `hash` | - | - |
+| `marketing-review.claims` | `POST` | `/marketing-review/claims` | `READ_PRIVATE_LOCAL_DATA` | `scope_id` | - | - |
+| `marketing-review.demo-status` | `POST` | `/marketing-review/demo-status` | `READ_PRIVATE_LOCAL_DATA` | `scope_id`, `id`, `hash`, `publication_id` | - | - |
+| `marketing-review.effort` | `POST` | `/marketing-review/effort` | `WRITE_LOCAL_EVIDENCE` | `scope_id`, `id`, `occurred_at`, `checks_run`, `reviews_completed`, `minutes`, `evidence_sha256`, `note` | - | - |
+| `marketing-review.index-artifact` | `POST` | `/marketing-review/index-artifact` | `WRITE_LOCAL_EVIDENCE` | `scope_id`, `id`, `url`, `approved_claim_text`, `claim_ids`, `published_at` | - | - |
+| `marketing-review.prepare-demo` | `POST` | `/marketing-review/prepare-demo` | `WRITE_LOCAL_PLAN` | `scope_id`, `id`, `change_id`, `change_hash`, `brief_id`, `brief_hash`, `hook_review`, `study_id`, `study_hash`, `channel` | - | - |
+| `marketing-review.retention` | `POST` | `/marketing-review/retention` | `WRITE_LOCAL_EVIDENCE` | `scope_id`, `id`, `demo_id`, `demo_hash`, `source_id`, `days`, `observed_at`, `coverage_from`, `coverage_through`, `complete`, `source_event_count`, `source_receipt_sha256`, `events` | - | - |
+| `marketing-review.topics` | `POST` | `/marketing-review/topics` | `READ_PRIVATE_LOCAL_DATA` | `scope_id` | - | - |
 | `measurement.read` | `GET` | `/measurement` | `READ_PRIVATE_LOCAL_DATA` | - | - | - |
 | `media.sources` | `GET` | `/media/sources` | `READ_PRIVATE_LOCAL_DATA` | - | - | - |
 | `native.queue` | `POST` | `/production/renders` | `QUEUE_LOCAL_PREPARATION` | `data`, `request_key` | - | - |
@@ -110,6 +119,7 @@ Each row mirrors a closed descriptor in `mission_control/operation_catalog.py`.
 | `publication.list` | `POST` | `/publications/list` | `READ_PRIVATE_LOCAL_DATA` | - | - | - |
 | `publication.prepare` | `POST` | `/publications/prepare` | `WRITE_LOCAL_PLAN` | `draft`, `preflight_id` | - | - |
 | `report.read` | `GET` | `/reports/summary` | `READ_PRIVATE_LOCAL_DATA` | - | - | - |
+| `search.plan.execute` | `POST` | `/search-plan/execute` | `WRITE_LOCAL_EVIDENCE` | - | `review_hash`, `action_id` | - |
 | `snapshot.export` | `GET` | `/export` | `READ_PRIVATE_LOCAL_DATA` | - | - | - |
 | `studio.close` | `POST` | `/studio/{resource_id}/close` | `STOP_OWNED_LOCAL_NATIVE_SESSION` | - | - | - |
 | `studio.edit` | `POST` | `/studio/{resource_id}/edit` | `WRITE_PRIVATE_NATIVE_SOURCE` | `request_key`, `base_version`, `base_hash`, `parameter` | - | - |
@@ -118,4 +128,6 @@ Each row mirrors a closed descriptor in `mission_control/operation_catalog.py`.
 | `studio.read` | `POST` | `/studio/{resource_id}/read` | `READ_PRIVATE_LOCAL_DATA` | - | - | - |
 | `studio.sessions` | `POST` | `/studio/sessions` | `READ_PRIVATE_LOCAL_DATA` | - | - | - |
 | `studio.start` | `POST` | `/studio/start` | `START_OWNED_LOCAL_NATIVE_SESSION` | `source_job_id`, `manifest_version`, `summary_hash`, `request_key` | - | - |
+| `web.research.read` | `POST` | `/insights/{resource_id}/web-read` | `READ_OWNED_PROVIDER_STATUS` | `confirm_read` | - | - |
+| `web.research.save` | `POST` | `/insights/{resource_id}/save-web-evidence` | `WRITE_LOCAL_EVIDENCE` | `id`, `manifest_version`, `report_id` | - | - |
 | `workspace.read` | `GET` | `/` | `READ_PRIVATE_LOCAL_DATA` | - | - | - |
