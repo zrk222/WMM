@@ -176,6 +176,17 @@ mission_control/weekly_rule_exception.py
 mission_control/weekly_store_growth.py
 mission_control/worker.py
 mission_control/worker_dependencies.py
+store_intel/dashboard.py
+store_intel/engine.py
+store_intel/mcp_server.py
+store_intel/niche_grid.py
+store_intel/nightly.py
+store_intel/ops_enhance.py
+store_intel/pierce.py
+store_intel/revenue.py
+store_intel/signals.py
+store_intel/tests/test_store_intel.py
+store_intel/wmm.py
 tests/campaign_paid_schedule_browser.py
 tests/dashboard_fixture.py
 tests/test_action_buttons_browser.py
