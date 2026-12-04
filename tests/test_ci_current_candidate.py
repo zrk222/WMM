@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # All backend tests and native/package jobs are retained; Windows uses duration-based assignment.
 # One Ubuntu shard also runs the isolated native Secret Service acceptance.
 BASELINES = {
-    ".github/workflows/checks.yml": "ada79cebb5a32d47467d249e52fda6cc8dc0c7236f93035cf7e3d858c9fa6fca",
+    ".github/workflows/checks.yml": "488ae0f953b17760811ce71be0e3e81d13421a13bd79582305112f2c44f506cc",
     ".github/workflows/platform-checks.yml": "8f2b207e65ac21434b6476c18d7c8d1e4da90315f8f6fd9f64eb6ca59cb2eb2a",
     ".github/workflows/desktop-packages.yml": "bec9c46515b7bf94c9571992787a9bf51bb6a3df51e5d4c4a638bc2fc8d51e07",
 }
@@ -136,7 +136,7 @@ class CurrentCandidateCITests(unittest.TestCase):
         events = text.split("on:\n", 1)[1].split("concurrency:", 1)[0]
         self.assertEqual(
             events.strip(),
-            "push:\n    branches: [main]\n  pull_request:\n  workflow_dispatch:\n    inputs:\n      base_sha:\n        description: Exact reviewed main base SHA for a bot-created update branch\n        required: true\n        type: string",
+            "push:\n    branches: [main]\n    paths-ignore:\n      - '**.md'\n  pull_request:\n    paths-ignore:\n      - '**.md'\n  workflow_dispatch:\n    inputs:\n      base_sha:\n        description: Exact reviewed main base SHA for a bot-created update branch\n        required: true\n        type: string",
         )
 
     def test_bot_dispatch_requires_an_exact_checked_base_without_waiving_ratchets(self):
