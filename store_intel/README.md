@@ -9,12 +9,12 @@ published-formula estimates (`estimate_modeled: true`), unlike closed rivals.
 |---|---|---|
 | App lookup/metadata | `engine.lookup / app_search` (iTunes API) | LIVE |
 | Category top charts | `engine.top_charts / snapshot` (RSS, per-genre+storefront) | LIVE |
-| Movers/exploding | `engine.movers` (diffs daily sqlite snapshots) | LIVE *(needs ≥2 days of snapshots)* |
-| Revenue estimates | `revenue.revenue_estimate` (transparent rank-power model) | LIVE (modeled) |
+| Movers/exploding | `engine.movers` (oldest vs latest snapshot in the window; risers, fallers, entrants, exits) | Unit tested offline; needs ≥2 snapshots |
+| Revenue estimates | `revenue.revenue_estimate` (rank power law, one flat price) | Modeled and UNCALIBRATED; never quote as fact |
 | Reviews | `audit.reviews` (customer-reviews RSS) | LIVE |
 | ASO audit | `audit.aso_audit` (7-point heuristic) | LIVE |
 | Competitor ads (Meta) | plug token into a Meta Ad Library fetch (next) | SCOPED |
-| MCP connector for Claude | `mcp_server.py` — Bearer-token, read-only, 7 tools | LIVE + VERIFIED |
+| MCP connector for Claude | `mcp_server.py` — Bearer-token, read-only, 7 tools | Not covered by the offline tests; unverified. Prefer WMM's own MCP adapter. |
 
 ## One-minute start
 ```powershell
@@ -40,3 +40,18 @@ revenue_estimate, app_reviews, aso_audit.
 2. Signed expiring creative-image proxy (their §6 pattern).
 3. Play Store pairing (ScrapingBee-free path: google-play-scraper OSS libs).
 4. Cron the snapshots (Task Scheduler daily 09:00) so `movers` accrues history.
+
+## Added in the follow-up work
+- `ops_enhance.py` review topic miner (word counts, heuristic), keyword rank tracker, mover alerts, daily job.
+- `nightly.py` orchestrated run (snapshots, alerts, keyword tracks, report). Play tracking was removed: there is no `play_deep` module.
+- `dashboard.py` local curves page (127.0.0.1:9317).
+- `signals.py` cross-signal reads. Labels are relative indexes or correlations, not market verdicts.
+- `pierce.py` EXPERIMENTAL, off by default: set `STORE_INTEL_EXPERIMENTAL_SCRAPE=1` to enable. Regex page parsing; review Apple and Google terms first.
+- `register_schedule.ps1` registers a Windows scheduled task when YOU run it; nothing here runs it.
+
+## Tests (offline, no network)
+```
+cd store_intel
+python -m unittest discover -s tests -v
+```
+Local-only files (never commit): `intel.db`, `keywords.db`, `alerts.json` (webhook and Telegram credentials), `watch.json`, `reports/`, `tokens.json`.
