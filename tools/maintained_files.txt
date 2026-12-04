@@ -269,6 +269,7 @@ tests/test_licensing_plain.py
 tests/test_linkedin_render_contract.py
 tests/test_linux_vault.py
 tests/test_market_growth_next_action.py
+tests/test_market_research_feed_sections.py
 tests/test_marketing_review.py
 tests/test_measurement_connectors.py
 tests/test_measurement_economics.py
