@@ -656,7 +656,7 @@ class CampaignExecutionService:
             result = self._paid_observation(app_id, actor, scope_id, intent)
         finally:
             RECOVERING_PAID.reset(recovery_token)
-        if pending:
+        if pending and lease is not None:
             result["recovery"] = "ABANDONED_UNKNOWN"
             result["interrupted_step"] = lease["step"]
         return self._record_reconcile(app_id, intent, lease, result)
@@ -709,7 +709,7 @@ class CampaignExecutionService:
                 and current["status"] == intent["status"]
                 and json.loads(current["ids"]) == intent["ids"]
             )
-            if same:
+            if same and current is not None:
                 fields = ("scope_id", "request_id", "request_hash", "account_id", "currency", "commitment")
                 same = (
                     all(current[key] == intent[key] for key in fields) and json.loads(current["data"]) == intent["data"]

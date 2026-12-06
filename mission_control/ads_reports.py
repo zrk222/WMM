@@ -89,7 +89,7 @@ def read_keywords(reader, binding, options, query, page_check):
         rows.extend(page)
         offset += len(page)
         pages += 1
-        if offset >= total:
+        if total is not None and offset >= total:
             break
     search = options["operation"] == "search_term_report"
     term_coverage = {}
@@ -105,7 +105,7 @@ def read_keywords(reader, binding, options, query, page_check):
         "rows": rows,
         "pages": pages,
         "declared_rows": total,
-        "coverage": "COMPLETE" if offset >= total else "PARTIAL",
+        "coverage": "COMPLETE" if total is not None and offset >= total else "PARTIAL",
         "reporting_timezone": "ORTZ" if search else "UTC",
         "privacy_suppression_possible": search,
         "coverage_scope": "PROVIDER_DECLARED_ROWS_ONLY",

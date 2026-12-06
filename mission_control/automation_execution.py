@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from contextlib import AbstractContextManager, contextmanager
 from contextvars import ContextVar
 from datetime import datetime
@@ -226,7 +226,7 @@ def attach_job(db: Connection, job: Mapping[str, object], created: bool) -> None
 
 
 @contextmanager
-def bound(store: Store, identity: str, job: WorkerLease | None = None) -> Iterator[None]:
+def bound(store: Store, identity: str, job: WorkerLease | None = None) -> Generator[None, None, None]:
     """Keep authority local to this request/worker and clear it even on failure."""
     value: StandingExecutionContext = {"store": str(store.path.resolve()), "id": identity}
     if job:
@@ -346,7 +346,7 @@ def dispatch_admitted(
 
 
 @contextmanager
-def job_execution(store: Store, job: Mapping[str, object] | None) -> Iterator[None]:
+def job_execution(store: Store, job: Mapping[str, object] | None) -> Generator[None, None, None]:
     """Workers inherit only their durable exact job scope, never ambient credentials."""
     from .complete_automation import utc
     from .db import connection

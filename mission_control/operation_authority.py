@@ -2,7 +2,7 @@
 
 import json
 import sqlite3
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timezone
@@ -40,7 +40,7 @@ def bound_agent(
     admission: Mapping[str, object],
     review: Mapping[str, object] | None = None,
     host_check: Callable[[], object] | None = None,
-) -> Iterator[None]:
+) -> Generator[None, None, None]:
     """Only authenticated dispatchers bind this context; retain no bearer credential."""
     from .db import connection
 
@@ -79,7 +79,7 @@ def bound_owner(
     identities: IdentitiesLike,
     session: str,
     user: Mapping[str, object],
-) -> Iterator[None]:
+) -> Generator[None, None, None]:
     """HTTP admission supplies a freshly provider-verified user, never body identity."""
     from .db import connection
     from .review_access import member
@@ -228,7 +228,7 @@ def guard_connection(path: str | Path, db: sqlite3.Connection) -> None:
 
 
 @contextmanager
-def protected(store: Store, envelope: Mapping[str, object]) -> Iterator[object]:
+def protected(store: Store, envelope: Mapping[str, object]) -> Generator[object, None, None]:
     """Opt in only around an exact synchronous operation, never a whole native session."""
     from .db import connection
 
