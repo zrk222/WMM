@@ -218,7 +218,7 @@ class ReleaseProvenanceTests(unittest.TestCase):
 
     def test_workflow_attests_verifies_and_uploads_proof_before_immutable_publish(self):
         source = (ROOT / ".github/workflows/desktop-release.yml").read_text(encoding="utf-8")
-        self.assertIn("actions/attest-build-provenance@96278af6caaf10aea03fd8d33a09a777ca52d62f", source)
+        self.assertIn("actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8", source)
         self.assertLess(
             source.index("name: Attest release asset provenance"),
             source.index("run: python tools/verify_release_provenance.py"),
