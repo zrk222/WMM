@@ -39,7 +39,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def transport(token):
     """Post only to Apple's fixed HTTPS endpoint; never persist the token."""
-    request = urllib.request.Request(  # noqa: S310 -- constant HTTPS endpoint with redirects refused.
+    request = urllib.request.Request(
         ENDPOINT,
         data=token.encode("ascii"),
         method="POST",

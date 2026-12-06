@@ -17,13 +17,15 @@ with sync_playwright() as playwright:
         context = browser.new_context(viewport={"width": width, "height": 900})
         context.route(
             "**/*",
-            lambda route: route.fulfill(
-                status=200,
-                content_type="text/html",
-                body='<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><main id="modal"></main></body></html>',
-            )
-            if route.request.url == "http://127.0.0.1:8765/"
-            else route.abort(),
+            lambda route: (
+                route.fulfill(
+                    status=200,
+                    content_type="text/html",
+                    body='<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><main id="modal"></main></body></html>',
+                )
+                if route.request.url == "http://127.0.0.1:8765/"
+                else route.abort()
+            ),
         )
         page = context.new_page()
         errors: list[str] = []
