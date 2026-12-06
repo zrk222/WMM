@@ -21,9 +21,11 @@ def run(browser: Browser, origin: str, width: int, out: Path) -> dict[str, objec
     page.on("request", lambda request: posts.append(request.url) if request.method == "POST" else None)
     page.on(
         "response",
-        lambda response: module_status.update({response.url.rsplit("/", 1)[-1]: response.status})
-        if response.url.endswith(("/app-money.mjs", "/currency-profile.mjs"))
-        else None,
+        lambda response: (
+            module_status.update({response.url.rsplit("/", 1)[-1]: response.status})
+            if response.url.endswith(("/app-money.mjs", "/currency-profile.mjs"))
+            else None
+        ),
     )
     try:
         page.goto(origin)

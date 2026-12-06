@@ -249,7 +249,7 @@ def publish(folder, sha, tag):
     # Native HTTPS validation, anonymous full-byte download: no token, custom CA or TLS bypass.
     for path in paths:
         url = f"https://github.com/{REPOSITORY}/releases/download/{tag}/{path.name}"
-        with urlopen(url, timeout=120) as response:  # noqa: S310 - fixed HTTPS origin; validated tag and asset names
+        with urlopen(url, timeout=120) as response:
             downloaded = hashlib.file_digest(response, "sha256").hexdigest()
         if downloaded != digest(path):
             raise ValueError("Public download hash mismatch: " + url)

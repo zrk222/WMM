@@ -102,7 +102,7 @@ class CurrentCandidateCITests(unittest.TestCase):
         )
         self.assertNotIn("playwright install", maintained)
         requirements = (ROOT / "docs/requirements-report-types.txt").read_text(encoding="utf-8")
-        for dependency in ("playwright==1.57.0", "PyJWT==2.15.1", "cryptography==49.0.0"):
+        for dependency in ("playwright==1.65.2", "PyJWT==2.15.1", "cryptography==50.0.2"):
             self.assertIn(dependency + " --hash=sha256:", requirements)
 
     def test_browser_profile_provisions_the_shared_pinned_pdf_reader_and_japanese_font(self) -> None:

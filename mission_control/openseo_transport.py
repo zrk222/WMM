@@ -119,7 +119,7 @@ class Client:
     def exchange(self, data: bytes) -> tuple[bytes, int, str]:
         try:
             with self.opener.open(
-                Request(ENDPOINT, data=data, headers=self.headers(), method="POST"),  # noqa: S310 -- constant HTTPS endpoint, NoRedirect.
+                Request(ENDPOINT, data=data, headers=self.headers(), method="POST"),
                 timeout=15,
             ) as response:
                 raw = response.read(LIMIT + 1)

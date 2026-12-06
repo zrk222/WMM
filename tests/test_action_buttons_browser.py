@@ -47,9 +47,11 @@ def exercise(browser: Browser, origin: str, width: int) -> dict:
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.route(
         "**/*",
-        lambda route: route.continue_()
-        if route.request.url.startswith(origin + "/")
-        else (external.append(route.request.url), route.abort()),
+        lambda route: (
+            route.continue_()
+            if route.request.url.startswith(origin + "/")
+            else (external.append(route.request.url), route.abort())
+        ),
     )
     try:
         page.goto(origin)

@@ -67,17 +67,17 @@ class OperationFeedbackBrowserTests(unittest.TestCase):
                     context.add_init_script("localStorage.setItem('growth-app','sample-one')")
                     context.route(
                         "**/*",
-                        lambda route: route.continue_()
-                        if route.request.url.startswith(host.origin + "/")
-                        else route.abort(),
+                        lambda route: (
+                            route.continue_() if route.request.url.startswith(host.origin + "/") else route.abort()
+                        ),
                     )
                     page = context.new_page()
                     requests = []
                     page.on(
                         "request",
-                        lambda request, requests=requests: requests.append(request.method)
-                        if request.url == history
-                        else None,
+                        lambda request, requests=requests: (
+                            requests.append(request.method) if request.url == history else None
+                        ),
                     )
                     page.goto(host.origin)
                     expect(page.get_by_role("button", name="Find a useful marketing angle", exact=True)).to_be_visible()
@@ -130,9 +130,9 @@ class OperationFeedbackBrowserTests(unittest.TestCase):
                     context.add_init_script("localStorage.setItem('growth-app','sample-one')")
                     context.route(
                         "**/*",
-                        lambda route: route.continue_()
-                        if route.request.url.startswith(host.origin + "/")
-                        else route.abort(),
+                        lambda route: (
+                            route.continue_() if route.request.url.startswith(host.origin + "/") else route.abort()
+                        ),
                     )
                     calls = []
 
