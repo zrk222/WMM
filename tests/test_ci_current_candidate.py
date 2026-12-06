@@ -12,9 +12,9 @@ ROOT = Path(__file__).resolve().parents[1]
 # All backend tests and native/package jobs are retained; Windows uses duration-based assignment.
 # One Ubuntu shard also runs the isolated native Secret Service acceptance.
 BASELINES = {
-    ".github/workflows/checks.yml": "488ae0f953b17760811ce71be0e3e81d13421a13bd79582305112f2c44f506cc",
-    ".github/workflows/platform-checks.yml": "8f2b207e65ac21434b6476c18d7c8d1e4da90315f8f6fd9f64eb6ca59cb2eb2a",
-    ".github/workflows/desktop-packages.yml": "bec9c46515b7bf94c9571992787a9bf51bb6a3df51e5d4c4a638bc2fc8d51e07",
+    ".github/workflows/checks.yml": "ec6354a8c559d0386801ceb28e93c78d13d84f112ec90e231760070c52739f8e",
+    ".github/workflows/platform-checks.yml": "581eca168c84eecde70748f3f605fc345e20e71eedb2b37643cb7a7307a329c4",
+    ".github/workflows/desktop-packages.yml": "e69d5843de7698ca16a9a705011f689f8b006234de61611d3cb478caabe9876f",
 }
 GROUP = "${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}"
 
@@ -82,8 +82,8 @@ class CurrentCandidateCITests(unittest.TestCase):
         text = (ROOT / ".github/workflows/checks.yml").read_text()
         self.assertIn("HYPOTHESIS_PROFILE: wmm-ci", text)
         self.assertEqual(text.count("-r docs/requirements-properties.txt"), 3)
-        self.assertEqual(text.count("actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25"), 2)
-        self.assertEqual(text.count("actions/cache/save@caa296126883cff596d87d8935842f9db880ef25"), 2)
+        self.assertEqual(text.count("actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9"), 2)
+        self.assertEqual(text.count("actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9"), 2)
         self.assertEqual(text.count("path: .factory/hypothesis/examples"), 4)
         self.assertEqual(text.count("restore-keys:"), 2)
         for block in text.split("restore-keys: |\n")[1:]:
