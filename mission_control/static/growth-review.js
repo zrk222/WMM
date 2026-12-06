@@ -10,6 +10,7 @@
   const RULE_VERSION = '2026-10-27.v2';
   const MAX_ROWS = 1000;
   const MARKET_FILE_BYTES = 1048576;
+  const RANK_LABEL = 'search result position, not in-app organic rank';
   const escape = (value) =>
     String(value ?? '').replace(
       /[&<>"']/g,
@@ -542,7 +543,7 @@
           Object.entries(p.metrics)
             .map(
               ([name, v]) =>
-                `${human(name)}: ${v === null ? 'Unknown' : `${v.value} (operator assertion; source ${v.source_id})`}`,
+                `${human(name)}: ${v === null ? 'Unknown' : `${v.value} (${name === 'rank' ? RANK_LABEL + '; ' : ''}operator assertion; source ${v.source_id})`}`,
             )
             .join('; '),
       );
@@ -555,6 +556,75 @@
         `Test candidate ${c.phrase}: ${c.reason}. Own listing overlap ${c.own_listing_overlap}; competitor IDs ${c.competitor_ids.join(', ') || 'None observed'}. ${c.suggested_test}.`,
       );
     return notes;
+  }
+
+  function marketScope(row) {
+    const s = row.data.snapshot;
+    return [s.platform, s.locale, s.territory].join('|');
+  }
+
+  function rankChangeNotes(row, rows) {
+    if (row.kind !== 'MARKET_RESEARCH') return [];
+    const s = row.data.snapshot,
+      at = Date.parse(s.observed_at);
+    const prior = rows
+      .filter(
+        (item) =>
+          item.kind === 'MARKET_RESEARCH' &&
+          item.id !== row.id &&
+          marketScope(item) === marketScope(row) &&
+          Date.parse(item.data.snapshot.observed_at) < at,
+      )
+      .sort(
+        (a, b) => Date.parse(b.data.snapshot.observed_at) - Date.parse(a.data.snapshot.observed_at),
+      )[0];
+    if (!prior) return [];
+    const key = (value) => String(value).trim().toLowerCase();
+    const before = new Map(prior.data.snapshot.phrases.map((p) => [key(p.phrase), p]));
+    const notes = [];
+    for (const p of s.phrases) {
+      const old = before.get(key(p.phrase));
+      if (!old) continue;
+      const now = p.metrics.rank?.value ?? null,
+        was = old.metrics.rank?.value ?? null;
+      const scope = `between saved snapshots ${prior.id} and ${row.id}; ${RANK_LABEL}; operator assertions, not a measured effect of any change.`;
+      if (now === null || was === null)
+        notes.push(
+          `Rank change for ${p.phrase}: ${was ?? 'Unknown'} to ${now ?? 'Unknown'}, so no change can be stated ${scope}`,
+        );
+      else {
+        const gain = was - now;
+        notes.push(
+          `Rank change for ${p.phrase}: ${was} to ${now} (${gain > 0 ? `up ${gain}` : gain < 0 ? `down ${-gain}` : 'no change'}) ${scope}`,
+        );
+      }
+    }
+    return notes;
+  }
+
+  function experimentLinkNotes(row, state) {
+    if (row.kind !== 'MARKET_RESEARCH') return [];
+    const tests = state.workspace.experiments || [];
+    const notes = [];
+    for (const item of row.readout.analysis.intent_opportunities || []) {
+      if (!item.test) continue;
+      const found = tests.filter((e) => e.data.hypothesis === item.test.hypothesis);
+      if (!found.length)
+        notes.push(
+          `Proposal ${item.intent}: no experiment is registered with this hypothesis. Freeze the control, primary metric, sample and stop rule before launching. Search position is a later snapshot comparison, not the experiment metric.`,
+        );
+      for (const e of found) {
+        const last = e.assessments.at(-1);
+        notes.push(
+          `Proposal ${item.intent}: registered experiment ${e.data.name} (${human(e.state)}); ${last ? 'latest assessment saved' : 'no assessment yet'}. Matched by identical hypothesis text.`,
+        );
+      }
+    }
+    return notes;
+  }
+
+  function trendNotes(row, state) {
+    return [...rankChangeNotes(row, history(state)), ...experimentLinkNotes(row, state)];
   }
 
   function researchSections(row) {
@@ -772,7 +842,10 @@
     if (research) {
       const s = research.data.snapshot,
         a = research.readout.analysis;
-      const notes = entryNotes(research).filter((note) => !note.startsWith('Source '));
+      const notes = [
+        ...entryNotes(research).filter((note) => !note.startsWith('Source ')),
+        ...trendNotes(research, state),
+      ];
       const current = research.readout.availability === 'CURRENT_LOCAL_EVIDENCE';
       const reviewable = current
         ? a.intent_opportunities.filter((item) => item.status === 'REVIEW_TEST').length
@@ -851,7 +924,10 @@
     if (row.kind === 'MARKET_RESEARCH' && row.readout.analysis.intent_opportunities?.length) {
       const s = row.data.snapshot;
       const [decisions, sources] = researchSections(row);
-      const notes = entryNotes(row).filter((note) => !note.startsWith('Source '));
+      const notes = [
+        ...entryNotes(row).filter((note) => !note.startsWith('Source ')),
+        ...trendNotes(row, deps.state),
+      ];
       deps.modal(
         'ASO opportunities',
         `<div class="modal-content aso-decision-report"><p>Choose the next search intent to investigate or test.</p><p class="description">${escape(s.platform)} · ${escape(s.territory)} · ${escape(s.locale)} · ${escape(s.observed_at)}</p>${deps.pageReports.sectionsHTML([decisions], 3)}<details><summary>Sources and research details</summary>${deps.pageReports.sectionsHTML([sources], 3)}${notes.map((note) => `<p>${escape(note)}</p>`).join('')}</details></div><div class="modal-actions">${button('Report / Save PDF', 'report', id)}${button('Download report JSON', 'json', id)}${button('Add editorial note', 'note', id)}</div>`,
@@ -861,9 +937,10 @@
     }
     deps.modal(
       'Saved growth review',
-      `<div class="modal-content"><p>Inspect this saved source and its current readout. Corrections create a new version; the original remains unchanged.</p>${entryNotes(
-        row,
-      )
+      `<div class="modal-content"><p>Inspect this saved source and its current readout. Corrections create a new version; the original remains unchanged.</p>${[
+        ...entryNotes(row),
+        ...trendNotes(row, deps.state),
+      ]
         .map((note) => `<p>${escape(note)}</p>`)
         .join(
           '',
@@ -926,6 +1003,9 @@
     payload,
     submit,
     entryNotes,
+    rankChangeNotes,
+    experimentLinkNotes,
+    trendNotes,
     referenceNotes,
     comparisonNotes,
     researchFields,
