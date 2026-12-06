@@ -297,6 +297,7 @@ def collection_coverage(task, submission):
         if counts["candidates"]:
             state = "OBSERVED_WITH_FAILURES" if counts["failures"] else "OBSERVED"
         elif counts["failures"]:
+            assert submission is not None
             codes = [
                 failure["code"]
                 for failure in submission["failures"]
