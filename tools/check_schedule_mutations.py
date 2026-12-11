@@ -39,6 +39,10 @@ def run_witness(test: str) -> tuple[unittest.TestResult, str]:
 
 def main() -> int:
     source_path = Path(authority.__file__).resolve()
+    checkout = Path(__file__).resolve().parents[1]
+    if checkout not in source_path.parents:
+        print(f"refusing to mutate {source_path}: outside this checkout", file=sys.stderr)
+        return 2
     source = source_path.read_text(encoding="utf-8")
     failed = False
     import tests.test_schedule_authority_boundary as witnesses

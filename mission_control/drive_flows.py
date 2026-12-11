@@ -2,11 +2,12 @@
 
 import hashlib
 import time
+
+from . import drive_auth as auth
 from .common import Invalid, canonical, now, uid
 from .db import connection
-from . import drive_auth as auth
-from .drive_secrets import Secrets, reference, queue
-from .drive_flow_contract import LIVE, decoded, request, source_guard, binding, summary
+from .drive_flow_contract import LIVE, binding, decoded, request, source_guard, summary
+from .drive_secrets import Secrets, queue, reference
 
 
 class Flows:
@@ -99,7 +100,7 @@ class Flows:
             (app_id,),
         ).fetchone()[0]
         if total >= 1000:
-            raise Invalid("Drive consent history reached1000 entries; preserve an archive before further setup")
+            raise Invalid("Drive consent history reached 1000 entries; preserve an archive before further setup")
         if count >= 8:
             raise Invalid("Finish or cancel an active Drive selection before starting another")
 

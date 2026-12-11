@@ -1,7 +1,7 @@
 """Bounded public campaign context; no network, credential or uploaded-file reads."""
 
 from collections.abc import Callable, Mapping
-from sqlite3 import Connection, Row
+from sqlite3 import Row
 from typing import cast
 
 from . import (
@@ -81,20 +81,25 @@ MAX_CHARS = 32768
 SCHEMA = "growth.agent-context.v1"
 
 
-def indexed(db: Connection, sql: str, app_id: str) -> list[dict[str, object]]:
+RECORDS_SQL = "SELECT * FROM records WHERE app_id=? AND kind!='review' ORDER BY updated DESC,id LIMIT ?"
+JOBS_SQL = (
+    "SELECT * FROM jobs WHERE app_id=? AND action='sync' "
+    "AND json_extract(data,'$.options.operation') IN ('release_inventory','subscription_catalog') "
+    "ORDER BY created DESC,id LIMIT ?"
+)
+
+
+def indexed(rows: list[Row]) -> list[dict[str, object]]:
     """Reject overflow instead of silently omitting a newer failed observation."""
-    rows = db.execute(sql, (app_id, LIMIT + 1)).fetchall()
     if len(rows) > LIMIT:
-        raise Invalid("Agent source index exceeds100 entries; narrow or archive evidence, then review again")
+        raise Invalid("Agent source index exceeds 100 entries; narrow or archive evidence, then review again")
     return [decode(row) for row in rows]
 
 
 def saved_sources(store: Store, app_id: str) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
     """Load this app only; review content is replaced with a critical-count signal."""
     with connection(store.path) as db:
-        records = indexed(
-            db, "SELECT * FROM records WHERE app_id=? AND kind!='review' ORDER BY updated DESC,id LIMIT ?", app_id
-        )
+        records = indexed(db.execute(RECORDS_SQL, (app_id, LIMIT + 1)).fetchall())
         reviews = cast(
             int,
             db.execute(
@@ -102,11 +107,7 @@ def saved_sources(store: Store, app_id: str) -> tuple[list[dict[str, object]], l
                 (app_id,),
             ).fetchone()[0],
         )
-        jobs = indexed(
-            db,
-            "SELECT * FROM jobs WHERE app_id=? AND action='sync' AND json_extract(data,'$.options.operation') IN ('release_inventory','subscription_catalog') ORDER BY created DESC,id LIMIT ?",
-            app_id,
-        )
+        jobs = indexed(db.execute(JOBS_SQL, (app_id, LIMIT + 1)).fetchall())
     if reviews:
         records.append(
             dict(
@@ -224,5 +225,5 @@ def snapshot(store: Store, app_id: str) -> dict[str, object]:
         )
     )
     if len(canonical(value)) > MAX_CHARS:
-        raise Invalid("Agent context exceeds32768 characters; shorten public app facts and review again")
+        raise Invalid("Agent context exceeds 32768 characters; shorten public app facts and review again")
     return value

@@ -1,10 +1,15 @@
 """Official authorization/code/renewal flows, with no model-selected endpoints."""
 
-import time, secrets, hashlib, hmac
+import hashlib
+import hmac
+import secrets
+import time
+from typing import cast
 from urllib.parse import urlencode
+
 from .common import Invalid
-from .social_contract import provider_id, opaque, challenge
-from .social_registry import PROVIDERS, NATIVE_LINKEDIN, resolve_scopes
+from .social_contract import challenge, opaque, provider_id
+from .social_registry import NATIVE_LINKEDIN, PROVIDERS, resolve_scopes
 from .social_tokens import Grant, parse, same_subject
 from .social_transport import request
 
@@ -18,7 +23,6 @@ def fresh_state():
 def validated_scopes(config):
     """Rebuild the selected permission set and reject altered persisted setup."""
     provider = provider_id(config["provider"])
-    entry = PROVIDERS[provider]
     mode = config.get("campaign_access", "read")
     scopes = resolve_scopes(provider, mode)
     if config.get("scopes") != scopes:
@@ -36,7 +40,7 @@ def authorization(config, state, verifier, rerequest=False):
         "client_key" if provider == "tiktok" else "client_id": config["client_id"],
         "redirect_uri": config["redirect_uri"],
         "response_type": "code",
-        "scope": entry["separator"].join(scopes),
+        "scope": cast(str, entry["separator"]).join(scopes),
         "state": state,
     }
     native = provider == "linkedin" and config["native_enabled"]
@@ -46,7 +50,8 @@ def authorization(config, state, verifier, rerequest=False):
         fields.update(access_type="offline", include_granted_scopes="false", prompt="consent")
     if provider == "facebook" and rerequest:
         fields["auth_type"] = "rerequest"
-    return (NATIVE_LINKEDIN if native else entry["authorize"]) + "?" + urlencode(fields)
+    authorize = NATIVE_LINKEDIN if native else cast(str, entry["authorize"])
+    return authorize + "?" + urlencode(fields)
 
 
 def code_fields(config, secret, code, verifier):
@@ -108,7 +113,7 @@ def refresh(config, secret, credentials, facts, alive=lambda: None):
         raise Invalid("Social access expired; reconnect through the official login")
     if provider == "instagram":
         if clock - facts["issued_at"] < 86400:
-            raise Invalid("Instagram token renewal is not due until the long-lived token is at least24hours old")
+            raise Invalid("Instagram token renewal is not due until the long-lived token is at least 24 hours old")
         fields = {"access_token": credentials["access_token"]}
     else:
         fields = refresh_fields(config, secret, credentials, facts, clock)

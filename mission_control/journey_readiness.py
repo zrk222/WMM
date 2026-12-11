@@ -1,6 +1,7 @@
 """Inspectable operator-reported journey coverage, never test execution authority."""
 
 import re
+
 from .common import Invalid
 
 JOURNEYS = (
@@ -26,7 +27,7 @@ def row_text(row):
     for key in ("expected", "observed", "evidence", "reason"):
         value = row.get(key, "")
         if not isinstance(value, str) or len(value) > 2000:
-            raise Invalid("Journey " + key + ": use text up to2000characters")
+            raise Invalid("Journey " + key + ": use text up to 2000 characters")
 
 
 def row_applicability(row):
@@ -54,9 +55,9 @@ def row_valid(row):
 def candidate_valid(data):
     """Require an explicit versioned candidate fingerprint and tested locale."""
     if type(data.get("journey_schema")) is not int or data["journey_schema"] != 1:
-        raise Invalid("Use journey checklist schema1")
+        raise Invalid("Use journey checklist schema 1")
     if not isinstance(data.get("candidate_sha256"), str) or not re.fullmatch("[0-9a-f]{64}", data["candidate_sha256"]):
-        raise Invalid("Enter the tested artifact SHA256:64lowercase hexadecimal characters")
+        raise Invalid("Enter the tested artifact SHA256: 64 lowercase hexadecimal characters")
     if not isinstance(data.get("locale"), str) or not data["locale"].strip():
         raise Invalid("Enter the tested locale")
 
@@ -66,7 +67,7 @@ def matrix_valid(data):
     candidate_valid(data)
     rows = data.get("journeys")
     if not isinstance(rows, list) or len(rows) != len(JOURNEYS):
-        raise Invalid("Record all12journey statuses")
+        raise Invalid("Record all 12 journey statuses")
     for row in rows:
         row_valid(row)
     if len({row["id"] for row in rows}) != len(JOURNEYS):

@@ -2,6 +2,7 @@
 
 import re
 from pathlib import Path
+
 from .common import Invalid
 from .drive_auth import selected_files
 
@@ -54,7 +55,7 @@ def blob_size(value):
         raise Invalid("Drive original size is invalid")
     size = int(value)
     if size > MAX_BYTES:
-        raise Invalid("Drive original exceeds the64MiB media limit")
+        raise Invalid("Drive original exceeds the 64MiB media limit")
     return size
 
 
