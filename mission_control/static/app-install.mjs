@@ -10,7 +10,7 @@ function installAttributionPanel() {
   const rows = campaigns
     .map(
       (item) =>
-        `<div class="record-row"><span class="record-main"><strong>${esc(item.campaign_token)}</strong><small>${esc(item.batches)} batch(es) Â· coverage ${esc(item.coverage_status)} Â· study ${esc(item.study_status)} Â· last observed ${esc(item.last_observed_at || 'unknown')}</small></span>${button('Open install report', 'install-report', `data-id="${esc(item.campaign_token)}"`)}</div>`,
+        `<div class="record-row"><span class="record-main"><strong>${esc(item.campaign_token)}</strong><small>${esc(item.batches)} batch(es) · coverage ${esc(item.coverage_status)} · study ${esc(item.study_status)} · last observed ${esc(item.last_observed_at || 'unknown')}</small></span>${button('Open install report', 'install-report', `data-id="${esc(item.campaign_token)}"`)}</div>`,
     )
     .join('');
   return `<section class="panel" aria-label="Install attribution"><div class="section-heading"><h2>Install attribution</h2><div class="toolbar">${button('Import install export', 'install-import-open')}${button('Connection options', 'mmp-connections')}</div></div>${campaigns.length ? `<div class="record-list">${rows}</div><p class="description">Open a report for counts, dates and the source receipt.</p>` : notice('No install export yet. The observation window may still be open, or no MMP export has been ingested. Engagement is not an install.')}</section>`;
@@ -193,7 +193,7 @@ function installImportPreview(result) {
     counts =
       Object.entries(c.counts || {})
         .map(([state, count]) => `${esc(state)} ${esc(count)}`)
-        .join(' Â· ') || 'None';
+        .join(' · ') || 'None';
   const rejected = (c.rejected || [])
     .map((row) => `<li>Row ${esc(row.row)}: ${esc(row.reason)}</li>`)
     .join('');
@@ -203,7 +203,7 @@ function installImportPreview(result) {
     : '';
   modal(
     'Review install import',
-    `<div class="modal-content">${status(c.status)}<p>${esc(c.rows_read)} rows read Â· ${esc(c.rows_emitted)} install records Â· ${counts}</p>${c.reason ? notice(c.reason, 'warning') : ''}${duplicate}${rejected ? `<h3>Rows needing repair</h3><ul>${rejected}</ul>` : ''}${warnings ? `<h3>Warnings</h3><ul>${warnings}</ul>` : ''}${c.unmapped_column_count ? `<p class="description">Unmapped columns: ${esc(c.unmapped_column_count)}</p>` : ''}<p class="description">Review the checklist. Nothing has been stored yet.</p><div class="field-error" role="alert"></div></div><div class="modal-actions">${c.status === 'READY' ? button('Confirm import', 'install-import-confirm') : button('Close', 'close')}</div>`,
+    `<div class="modal-content">${status(c.status)}<p>${esc(c.rows_read)} rows read · ${esc(c.rows_emitted)} install records · ${counts}</p>${c.reason ? notice(c.reason, 'warning') : ''}${duplicate}${rejected ? `<h3>Rows needing repair</h3><ul>${rejected}</ul>` : ''}${warnings ? `<h3>Warnings</h3><ul>${warnings}</ul>` : ''}${c.unmapped_column_count ? `<p class="description">Unmapped columns: ${esc(c.unmapped_column_count)}</p>` : ''}<p class="description">Review the checklist. Nothing has been stored yet.</p><div class="field-error" role="alert"></div></div><div class="modal-actions">${c.status === 'READY' ? button('Confirm import', 'install-import-confirm') : button('Close', 'close')}</div>`,
     'IMPORT / REVIEW / CONFIRM',
   );
 }

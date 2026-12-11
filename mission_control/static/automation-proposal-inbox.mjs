@@ -8,7 +8,7 @@ export function proposalInboxMarkup(value, { appVersion, esc, button, savedWhen 
     BLOCKED: 'Needs review',
   };
   const timing = schedule
-    ? `<p>Rule version ${esc(schedule.binding?.saved?.version ?? 'unavailable')} Â· ${esc(states[schedule.status] || schedule.status)} Â· ${esc(schedule.run_count)} of ${esc(schedule.max_runs)} reviews.${schedule.next_due ? ` Next: ${esc(savedWhen(schedule.next_due))}.` : ''} ${esc(schedule.reason || '')}</p>${schedule.status === 'ACTIVE' ? button('Turn off reviews', 'automation-proposals-off', `data-version="${esc(schedule.version)}"`) : ''}`
+    ? `<p>Rule version ${esc(schedule.binding?.saved?.version ?? 'unavailable')} · ${esc(states[schedule.status] || schedule.status)} · ${esc(schedule.run_count)} of ${esc(schedule.max_runs)} reviews.${schedule.next_due ? ` Next: ${esc(savedWhen(schedule.next_due))}.` : ''} ${esc(schedule.reason || '')}</p>${schedule.status === 'ACTIVE' ? button('Turn off reviews', 'automation-proposals-off', `data-version="${esc(schedule.version)}"`) : ''}`
     : '<p>Scheduled reviews are off.</p>';
   const savedReport = schedule?.saved_report;
   const result = savedReport
@@ -31,7 +31,7 @@ export function proposalInboxMarkup(value, { appVersion, esc, button, savedWhen 
           const item = row.proposal;
           const older = row.app_version !== appVersion;
           return `<li><strong>${esc(item.action.replaceAll('_', ' '))}</strong><p>${esc(item.reason)}</p>
-          <p>${row.dismissed_at ? 'Dismissed' : older ? 'From an earlier app version' : 'Ready for review'} Â· Rule version ${esc(row.rule_version)}.</p>
+          <p>${row.dismissed_at ? 'Dismissed' : older ? 'From an earlier app version' : 'Ready for review'} · Rule version ${esc(row.rule_version)}.</p>
           ${row.dismissed_at ? '' : button('Dismiss recommendation', 'automation-proposals-dismiss', `data-proposal="${esc(item.id)}"`)}
           <details><summary>Evidence details</summary><p>Receipt ${esc(row.receipt_id)}</p><p>Facts ${esc(item.fact_snapshot_sha256)}</p></details></li>`;
         })
