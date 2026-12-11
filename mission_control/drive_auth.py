@@ -6,9 +6,10 @@ import re
 import secrets
 from urllib.parse import parse_qsl, urlencode
 from urllib.request import Request
+
+from . import play_auth
 from .common import Invalid
 from .payment_signature import unique_pairs
-from . import play_auth
 from .providers import report_bytes
 
 SCOPE = "https://www.googleapis.com/auth/drive.file"
@@ -51,10 +52,10 @@ def fresh_state():
 def selected_files(value):
     """Opaque selected identities confer no download or adaptation authority themselves."""
     if not isinstance(value, str) or not 1 <= len(value) <= 4823:
-        raise Invalid("Choose from one to24 Drive videos in the official file picker")
+        raise Invalid("Choose from one to 24 Drive videos in the official file picker")
     identities = value.split(",")
     if len(identities) > 24 or len(set(identities)) != len(identities):
-        raise Invalid("Choose at most24 distinct Drive videos")
+        raise Invalid("Choose at most 24 distinct Drive videos")
     if any(not re.fullmatch(r"[A-Za-z0-9_-]{1,200}", identity) for identity in identities):
         raise Invalid("Drive selection contains an invalid file identity; select the videos again")
     return identities
@@ -151,7 +152,7 @@ def grant(payload, previous=None):
 
 def token_request(fields):
     """No redirects or automatic retry; provider diagnostics never reflect token content."""
-    request = Request(
+    request = Request(  # noqa: S310 - the module constant https token endpoint, never input
         TOKEN_ENDPOINT,
         data=urlencode(fields).encode(),
         method="POST",

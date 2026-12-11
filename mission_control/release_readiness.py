@@ -53,7 +53,7 @@ def report_problem(job, app_id, store_id, version_id):
 
 
 def fresh_report(report):
-    """Accept a provider observation only inside the explicit24-hour window."""
+    """Accept a provider observation only inside the explicit 24-hour window."""
     try:
         age = (datetime.now(timezone.utc) - iso_time(report.get("observed_at"))).total_seconds()
         return 0 <= age <= 86400
