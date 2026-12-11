@@ -44,7 +44,7 @@ function weeklyView() {
     'Review what needs attention across your apps. Saved local evidence; no campaign execution.',
     button('Refresh review', 'weekly-refresh'),
   );
-  if (state.weeklyLoading) return intro + '<p role="status">Reviewing saved app evidenceâ€¦</p>';
+  if (state.weeklyLoading) return intro + '<p role="status">Reviewing saved app evidence…</p>';
   if (state.weeklyError)
     return (
       intro + notice(state.weeklyError + ' Refresh to retry; saved work is preserved.', 'error')
@@ -62,7 +62,7 @@ function weeklyView() {
   const cards = visible
     .map(
       (c) =>
-        `<article class="panel"><p class="eyebrow">${esc(c.app_name)} / ${esc(c.category)}</p><h2>${esc(c.title)}</h2>${status(c.state)}<p>${esc(c.reason)}</p><p><strong>Recommended next step:</strong> ${esc(c.next_action)}</p><p class="description">Handled by: ${esc(c.owner)} Â· Cost unknown Â· Change from prior review not assessed.</p>${button(recoveryLabel(c), 'weekly-recover', `data-app="${esc(c.app_id)}" data-tool="${esc(c.resolution_route)}" data-category="${esc(c.category)}" data-resource="${esc(c.action?.resource_id || '')}" data-scope="${esc(c.action?.scope_id || '')}"`)}<details><summary>Source and limits</summary><p>App ${esc(c.source_receipt.app_id)} Â· setup version ${esc(c.source_receipt.manifest_version)} Â· reviewed ${esc(c.source_receipt.observed_at)}</p><p class="app-mono">${esc(c.source_receipt.source_hash || 'Source unavailable')}</p><p>Local input checks do not prove retained value, permission to spend or measured growth.</p></details></article>`,
+        `<article class="panel"><p class="eyebrow">${esc(c.app_name)} / ${esc(c.category)}</p><h2>${esc(c.title)}</h2>${status(c.state)}<p>${esc(c.reason)}</p><p><strong>Recommended next step:</strong> ${esc(c.next_action)}</p><p class="description">Handled by: ${esc(c.owner)} · Cost unknown · Change from prior review not assessed.</p>${button(recoveryLabel(c), 'weekly-recover', `data-app="${esc(c.app_id)}" data-tool="${esc(c.resolution_route)}" data-category="${esc(c.category)}" data-resource="${esc(c.action?.resource_id || '')}" data-scope="${esc(c.action?.scope_id || '')}"`)}<details><summary>Source and limits</summary><p>App ${esc(c.source_receipt.app_id)} · setup version ${esc(c.source_receipt.manifest_version)} · reviewed ${esc(c.source_receipt.observed_at)}</p><p class="app-mono">${esc(c.source_receipt.source_hash || 'Source unavailable')}</p><p>Local input checks do not prove retained value, permission to spend or measured growth.</p></details></article>`,
     )
     .join('');
   const coverage = value.coverage;
@@ -74,7 +74,7 @@ function weeklyView() {
   const workRows = work
     .map(
       (w) =>
-        `<div class="record-row"><span class="record-main"><strong>${esc(w.app_name)} Â· ${esc(label(w.kind))}</strong><small>${esc(w.title)} Â· updated ${esc(new Date(w.updated_at).toLocaleString())}${w.expires_at ? ` Â· expires ${esc(new Date(w.expires_at).toLocaleString())}` : ''}</small></span>${status(w.state)}${button('Open', 'weekly-recover', `data-app="${esc(w.app_id)}" data-tool="${esc(w.resolution_route)}"`)}</div>`,
+        `<div class="record-row"><span class="record-main"><strong>${esc(w.app_name)} · ${esc(label(w.kind))}</strong><small>${esc(w.title)} · updated ${esc(new Date(w.updated_at).toLocaleString())}${w.expires_at ? ` · expires ${esc(new Date(w.expires_at).toLocaleString())}` : ''}</small></span>${status(w.state)}${button('Open', 'weekly-recover', `data-app="${esc(w.app_id)}" data-tool="${esc(w.resolution_route)}"`)}</div>`,
     )
     .join('');
   const workSection = `<details class="panel"><summary>Active work across this page (${work.length})</summary>${work.length ? `<div class="record-list">${workRows}</div>` : notice('No saved active jobs, sequences or approvals expiring within seven days on this page.')}<p class="description">Timestamps come from the saved local row. Active work is not a completed result.</p></details>`;
@@ -87,7 +87,7 @@ function weeklyView() {
   const statusSection = `<details class="panel"><summary>Portfolio status</summary><table><caption>Saved local state per app</caption><thead><tr><th scope="col">App</th><th scope="col">Current stage</th><th scope="col">P0 gaps</th><th scope="col">Active sequences</th><th scope="col">Local-ready checks</th></tr></thead><tbody>${statusRows}</tbody></table><p class="description">Counts describe saved local state for each app. They are not comparable outcomes, and an unavailable source stays explicit.</p></details>`;
   return (
     intro +
-    `<p role="status">Apps ${coverage.offset + 1}â€“${coverage.offset + coverage.evaluated} of ${coverage.total_apps} reviewed Â· ${visible.length} exceptions and ${work.length} active items on this page.</p>` +
+    `<p role="status">Apps ${coverage.offset + 1}–${coverage.offset + coverage.evaluated} of ${coverage.total_apps} reviewed · ${visible.length} exceptions and ${work.length} active items on this page.</p>` +
     (cards ||
       notice(
         'No exceptions on this page. Local-ready inputs still require independent outcome and permission checks.',

@@ -60,13 +60,13 @@ const label = (value) =>
 const status = (value) =>
   `<span class="status ${esc(String(value).toLowerCase())}">${esc(label(value))}</span>`;
 const notice = (text, type = '') =>
-  `<div class="notice ${esc(type)}"><span aria-hidden="true">â“˜</span><span>${esc(text)}</span></div>`;
+  `<div class="notice ${esc(type)}"><span aria-hidden="true">ⓘ</span><span>${esc(text)}</span></div>`;
 const button = (text, action, extra = '', cls = 'outline') =>
   `<button type="button" class="button ${esc(cls)}" data-action="${esc(action)}" ${extra}>${esc(text)}</button>`;
 const heading = (title, description, action = '') =>
   `<div class="page-heading"><div><p class="eyebrow">${esc(state.workspace.app.data.name)} / APP GROWTH</p><h1>${esc(title)}</h1><p class="description">${esc(description)}</p></div>${action}</div>`;
 const empty = (title, description, action = '') =>
-  `<div class="empty-state"><div class="empty-icon" aria-hidden="true">â†—</div><h3>${esc(title)}</h3><p>${esc(description)}</p>${action}</div>`;
+  `<div class="empty-state"><div class="empty-icon" aria-hidden="true">↗</div><h3>${esc(title)}</h3><p>${esc(description)}</p>${action}</div>`;
 
 async function api(path, body, options = {}) {
   const headers = body
