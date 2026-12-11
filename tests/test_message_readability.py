@@ -59,7 +59,9 @@ EDGES = ".,;:!?()'\"`"
 # Files whose text is repaired in its own change: enrolling them in the source ratchet drags
 # their existing lint and type debt into the gate, which does not belong in a scan-repair branch.
 DEFERRED = {
-    "mission_control/agent_contract.py": "one prompt-length message; its test pins the current spelling",
+    "mission_control/agent_contract.py": (
+        "one prompt-length message; the test that pins its spelling carries 98 type errors of its own"
+    ),
     "tests/test_creative_taste.py": "98 pre-existing pyright errors, queued for its own cleanup",
     "tests/test_drive_media.py": "34 pre-existing pyright errors, queued for its own cleanup",
     "tools/test_funnel_founder_browser.py": "8 pre-existing pyright errors, queued for its own cleanup",
