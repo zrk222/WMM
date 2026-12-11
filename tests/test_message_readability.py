@@ -119,14 +119,20 @@ class MessageReadabilityTests(unittest.TestCase):
         self.assertFalse(prose("https://example.test/path"))
         self.assertFalse(prose("short"))
 
+    def test_every_deferred_file_is_named_portably_and_exists(self) -> None:
+        for name in DEFERRED:
+            self.assertNotIn("\\", name, "deferred names are compared as posix paths on every platform")
+            self.assertTrue((ROOT / name).is_file(), f"deferred entry names no file: {name}")
+
     def test_owner_facing_text_has_no_glued_word_and_number(self) -> None:
         problems = []
         for tree in TREES:
             for path in sorted((ROOT / tree).rglob("*.py")):
-                if str(path.relative_to(ROOT)) in DEFERRED:
+                relative = path.relative_to(ROOT).as_posix()
+                if relative in DEFERRED:
                     continue
                 for line, token, value in defects(path):
-                    problems.append(f"{path.relative_to(ROOT)}:{line}: {token!r} in {value[:90]!r}")
+                    problems.append(f"{relative}:{line}: {token!r} in {value[:90]!r}")
         self.assertEqual(problems, [], "\n".join(problems))
 
 
