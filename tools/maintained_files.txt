@@ -169,6 +169,9 @@ mission_control/social_http.py
 mission_control/social_profiles.py
 mission_control/social_renewal.py
 mission_control/store.py
+mission_control/store_intel_contract.py
+mission_control/store_intel_store.py
+mission_control/store_intel_transport.py
 mission_control/storekit_ingestion.py
 mission_control/subscription_journey.py
 mission_control/subscription_review.py
@@ -185,6 +188,11 @@ mission_control/weekly_rule_exception.py
 mission_control/weekly_store_growth.py
 mission_control/worker.py
 mission_control/worker_dependencies.py
+store_intel/experiment_draft.py
+store_intel/feed_packets.py
+store_intel/market_packet.py
+store_intel/tests/test_feed_packets.py
+store_intel/tests/test_market_packet.py
 tests/campaign_paid_schedule_browser.py
 tests/dashboard_fixture.py
 tests/test_action_buttons_browser.py
@@ -262,6 +270,7 @@ tests/test_licensing_plain.py
 tests/test_linkedin_render_contract.py
 tests/test_linux_vault.py
 tests/test_market_growth_next_action.py
+tests/test_market_research_feed_sections.py
 tests/test_marketing_review.py
 tests/test_measurement_connectors.py
 tests/test_measurement_economics.py
@@ -330,6 +339,7 @@ tests/test_sqlite_tuning.py
 tests/test_static_etag.py
 tests/test_static_text_encoding.py
 tests/test_static_wiring.py
+tests/test_store_intel.py
 tests/test_subscription_authoring_http.py
 tests/test_subscription_journey.py
 tests/test_type_ratchet.py
