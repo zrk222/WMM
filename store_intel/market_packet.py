@@ -35,12 +35,10 @@ def lookup_url(app_id: str, storefront: str = "us") -> str:
     return f"{ITUNES}/lookup?{urllib.parse.urlencode({'id': app_id, 'country': storefront})}"
 
 
-def collect(phrases: list, app_id: str, storefront: str = "us", fetch: Callable | None = None) -> dict:
-    """Fetch SERP lists. `fetch(url) -> dict` is injected so tests stay offline."""
+def collect(phrases: list, app_id: str, storefront: str = "us", fetch: Callable[[str], dict] | None = None) -> dict:
+    """Fetch SERP lists. `fetch(url) -> dict` must be supplied: these builders never fetch on their own."""
     if fetch is None:
-        import engine
-
-        fetch = engine._get
+        raise ValueError("Pass a fetch(url) callable; these builders do no network access")
     out = {"serp": {}, "listing": None}
     for term in phrases:
         d = fetch(serp_url(term, storefront))
