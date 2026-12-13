@@ -48,11 +48,17 @@ and no new hosted service.
 
 ## Known limits found while checking the live endpoints (2026-12-12)
 
-- **Review mining has no usable source right now.** Apple's customer-reviews RSS
-  (`/rss/customerreviews/id=<id>/sortby=mostrecent/json`) answers 200 but returns
-  zero entries for every app tried, including Facebook and Oura. `review_topics`
-  therefore stores an empty sample and reports it honestly. The code path is
-  tested offline; treat review topics as not usable until a source is chosen.
+- **Review mining returns nothing as configured, and the source itself is
+  unreliable.** Apple's customer-reviews RSS
+  (`/rss/customerreviews/id=<id>/sortby=mostrecent/json`) answers 200 with an
+  empty feed for most apps. Repeated measurement on 2026-12-13 showed the feed is
+  erratic rather than gated by anything WMM controls: the same URL for the same
+  app returned 50 entries and then 0 within the hour, and changing the
+  User-Agent changed the answer in both directions. `store_intel_transport.reviews`
+  sends no User-Agent and stores whatever comes back, including an empty sample.
+  Do not build on this feed until a stable source is chosen. The standalone
+  mob-intel MCP answers with reviews for apps this feed returns empty, so its
+  source is the one worth finding.
 - **Movers need two dated snapshots.** A fresh workspace reports
   `movers: []` with a note until snapshots accumulate, by design.
 - **Chart feeds are the legacy Apple RSS charts.** They answered normally today,
