@@ -1368,6 +1368,15 @@ class StoreIntelReviewRunsRow(TypedDict):
     topics: str
 
 
+class StoreIntelReviewsRow(TypedDict):
+    app_id: str
+    storefront: str
+    store_app_id: str
+    fetched_at: str
+    attempts: int
+    reviews: str
+
+
 class StoreIntelSnapshotsRow(TypedDict):
     app_id: str
     captured_at: str
