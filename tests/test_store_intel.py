@@ -6,6 +6,7 @@ import unittest
 from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 from mission_control import migrations
@@ -186,7 +187,7 @@ class ReviewCacheTests(unittest.TestCase):
         self.now = START
         self.slept: list[float] = []
 
-    def intel(self, payloads):
+    def intel(self, payloads: list) -> tuple[Any, Any]:
         class Source:
             def __init__(self, queue):
                 self.queue = list(queue)
