@@ -5,6 +5,7 @@ credential, publication or spend is involved, and modeled revenue is available o
 """
 
 import json
+import time
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -15,15 +16,25 @@ from .common import Invalid, identifier
 from .db import connection
 
 MAX_SNAPSHOT_ROWS = 100000
+REVIEW_ATTEMPTS = 3
+REVIEW_BACKOFF_SECONDS = (0.4, 1.2)
+REVIEW_MAX_AGE = timedelta(hours=24)
 
 
 class StoreIntel:
     """Persist observations in the app's own workspace; the clock and network are injectable for tests."""
 
-    def __init__(self, store: Any, clock: Callable[[], datetime] | None = None, source: Any = transport) -> None:
+    def __init__(
+        self,
+        store: Any,
+        clock: Callable[[], datetime] | None = None,
+        source: Any = transport,
+        sleep: Callable[[float], None] | None = None,
+    ) -> None:
         self.store = store
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         self.source = source
+        self.sleep = sleep or time.sleep
 
     def require_app(self, db: Any, app_id: str) -> str:
         app_id = identifier(app_id)
@@ -124,17 +135,126 @@ class StoreIntel:
             "history": history,
         }
 
-    def review_topics(self, app_id: str, target_store_id: str, country: str) -> dict[str, Any]:
+    def _fetch_reviews(self, target: str, country: str) -> tuple[list[dict[str, Any]] | None, int]:
+        """Live fetch with bounded retries. Apple's feed answers differently minute to minute, so one empty
+        answer is not evidence. Returns the rows that succeeded and which attempt it took."""
+        for attempt in range(1, REVIEW_ATTEMPTS + 1):
+            try:
+                rows = rules.review_rows(self.source.reviews(target, country))
+            except (Invalid, OSError, ValueError):
+                rows = []
+            if rows:
+                return rows, attempt
+            if attempt < REVIEW_ATTEMPTS:
+                self.sleep(REVIEW_BACKOFF_SECONDS[min(attempt - 1, len(REVIEW_BACKOFF_SECONDS) - 1)])
+        return None, REVIEW_ATTEMPTS
+
+    def reviews(self, app_id: str, target_store_id: str, country: str) -> dict[str, Any]:
+        """Serve the stored set first, refresh opportunistically, and say how old what you served is.
+
+        An empty live answer is reported as an empty fetch, never as an app with no reviews.
+        """
         target, country = rules.store_id(target_store_id), rules.storefront(country)
-        topics = rules.mine_topics(rules.review_rows(self.source.reviews(target, country)))
+        with connection(self.store.path) as db:
+            app_id = self.require_app(db, app_id)
+            row = db.execute(
+                "SELECT fetched_at, attempts, reviews FROM store_intel_reviews "
+                "WHERE app_id=? AND storefront=? AND store_app_id=?",
+                (app_id, country, target),
+            ).fetchone()
+        stored = None
+        if row is not None:
+            try:
+                age = self.clock() - datetime.fromisoformat(row["fetched_at"])
+            except (TypeError, ValueError):
+                age = None
+            if age is not None:
+                stored = {
+                    "rows": json.loads(row["reviews"]),
+                    "age_hours": round(age.total_seconds() / 3600, 1),
+                    "attempts": row["attempts"],
+                }
+                if age < REVIEW_MAX_AGE and stored["rows"]:
+                    return dict(
+                        stored,
+                        app_id=app_id,
+                        store_app_id=target,
+                        source="store",
+                        stale=False,
+                        fetched=False,
+                        note="Stored set is inside the freshness window; no live fetch was made.",
+                    )
+        rows, attempts = self._fetch_reviews(target, country)
+        if rows is None:
+            if stored and stored["rows"]:
+                return dict(
+                    stored,
+                    app_id=app_id,
+                    store_app_id=target,
+                    source="store",
+                    stale=True,
+                    fetched=True,
+                    note="Live fetch returned nothing after %d attempts; serving the stored set instead." % attempts,
+                )
+            return dict(
+                app_id=app_id,
+                store_app_id=target,
+                rows=[],
+                age_hours=None,
+                attempts=attempts,
+                source="none",
+                stale=False,
+                fetched=True,
+                note="No stored reviews and the live feed returned nothing after %d attempts. That is a fetch "
+                "result, not evidence that the app has no reviews." % attempts,
+            )
+        stamp = self.clock().isoformat(timespec="seconds")
+        with connection(self.store.path, write=True) as db:
+            app_id = self.require_app(db, app_id)
+            db.execute(
+                "INSERT OR REPLACE INTO store_intel_reviews VALUES(?,?,?,?,?,?)",
+                (app_id, country, target, stamp, attempts, json.dumps(rows)),
+            )
+        return dict(
+            rows=rows,
+            age_hours=0.0,
+            attempts=attempts,
+            app_id=app_id,
+            store_app_id=target,
+            source="live",
+            stale=False,
+            fetched=True,
+            note="Fetched live on attempt %d of %d." % (attempts, REVIEW_ATTEMPTS),
+        )
+
+    def review_topics(self, app_id: str, target_store_id: str, country: str) -> dict[str, Any]:
+        served = self.reviews(app_id, target_store_id, country)
+        topics = rules.mine_topics(served["rows"])
         stamp = self.clock().isoformat(timespec="seconds")
         with connection(self.store.path, write=True) as db:
             app_id = self.require_app(db, app_id)
             db.execute(
                 "INSERT OR REPLACE INTO store_intel_review_runs VALUES(?,?,?,?,?,?)",
-                (app_id, stamp, country, target, topics["sample"], json.dumps(topics, sort_keys=True)),
+                (
+                    app_id,
+                    stamp,
+                    served["app_id"],
+                    served["store_app_id"],
+                    topics["sample"],
+                    json.dumps(topics, sort_keys=True),
+                ),
             )
-        return dict(topics, app_id=app_id, store_app_id=target, observed_at=stamp)
+        return dict(
+            topics,
+            app_id=served["app_id"],
+            store_app_id=served["store_app_id"],
+            observed_at=stamp,
+            review_source=served["source"],
+            review_age_hours=served["age_hours"],
+            review_stale=served["stale"],
+            review_attempts=served["attempts"],
+            review_note=served["note"],
+        )
 
     def aso_audit(self, app_id: str, target_store_id: str, country: str) -> dict[str, Any]:
         target, country = rules.store_id(target_store_id), rules.storefront(country)
