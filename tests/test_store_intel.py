@@ -149,7 +149,16 @@ class TransportTests(unittest.TestCase):
         self.assertTrue(all(u.startswith("https://itunes.apple.com/") for u in urls))
         self.assertIn("/us/rss/topfreeapplications/limit=50/genre=6013/json", urls[2])
         self.assertIn("/us/rss/customerreviews/id=111/sortby=mostrecent/json", urls[3])
-        self.assertTrue(all(call.args[1] == {} for call in read.call_args_list))
+        self.assertEqual([call.args[1] for call in read.call_args_list[:3]], [{}, {}, {}])
+        self.assertEqual(read.call_args_list[3].args[1], {"User-Agent": transport.BROWSER_USER_AGENT})
+
+    def test_review_agent_switch_keeps_the_terms_choice_in_one_place(self) -> None:
+        with patch.dict("os.environ", {"WMM_STORE_INTEL_REVIEWS_BROWSER_AGENT": "0"}):
+            self.assertEqual(transport.review_headers(), {"User-Agent": transport.SERVICE_USER_AGENT})
+        with patch.dict("os.environ", {"WMM_STORE_INTEL_REVIEWS_BROWSER_AGENT": "1"}):
+            self.assertEqual(transport.review_headers(), {"User-Agent": transport.BROWSER_USER_AGENT})
+        with patch.dict("os.environ", {}, clear=True):
+            self.assertEqual(transport.review_headers(), {"User-Agent": transport.BROWSER_USER_AGENT})
 
     def test_invalid_parts_never_reach_the_network(self) -> None:
         with patch.object(transport, "read_json") as read:
@@ -162,6 +171,77 @@ class TransportTests(unittest.TestCase):
                 with self.assertRaises(Invalid):
                     call()
         read.assert_not_called()
+
+
+class ReviewCacheTests(unittest.TestCase):
+    """Stored reviews first, bounded retries on the live feed, and an honest age on whatever is served."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.store = Store(Path(self.tmp.name) / "intel.sqlite", seed=False)
+        self.store.save_app(
+            "one", dict(name="Synthetic", release="b1", locale="en-US", currency="USD", store_app_id="9")
+        )
+        self.now = START
+        self.slept: list[float] = []
+
+    def intel(self, payloads):
+        class Source:
+            def __init__(self, queue):
+                self.queue = list(queue)
+                self.calls = 0
+
+            def reviews(self, store_app_id, country):
+                self.calls += 1
+                return self.queue.pop(0) if len(self.queue) > 1 else self.queue[0]
+
+        source = Source(payloads)
+        intel = module.StoreIntel(self.store, lambda: self.now, source, sleep=self.slept.append)
+        return intel, source
+
+    def test_a_stored_set_is_served_before_fetching_again(self) -> None:
+        intel, source = self.intel([reviews()])
+        first = intel.reviews("one", "111", "us")
+        self.assertEqual((first["source"], first["attempts"], len(first["rows"])), ("live", 1, 3))
+        second = intel.reviews("one", "111", "us")
+        self.assertEqual(second["source"], "store")
+        self.assertFalse(second["fetched"])
+        self.assertEqual(source.calls, 1)
+        self.assertEqual(len(second["rows"]), 3)
+
+    def test_an_empty_feed_is_retried_with_backoff(self) -> None:
+        empty = {"feed": {"entry": []}}
+        intel, source = self.intel([empty, empty, reviews()])
+        out = intel.reviews("one", "111", "us")
+        self.assertEqual((out["source"], out["attempts"], len(out["rows"])), ("live", 3, 3))
+        self.assertEqual(source.calls, 3)
+        self.assertEqual(len(self.slept), 2)
+
+    def test_a_stale_set_is_served_when_the_feed_goes_quiet(self) -> None:
+        empty = {"feed": {"entry": []}}
+        intel, _ = self.intel([reviews()])
+        intel.reviews("one", "111", "us")
+        self.now = START + timedelta(days=3)
+        stale_intel, _ = self.intel([empty])
+        out = stale_intel.reviews("one", "111", "us")
+        self.assertEqual((out["source"], out["stale"], len(out["rows"])), ("store", True, 3))
+        self.assertGreater(out["age_hours"], 24)
+        self.assertIn("serving the stored set", out["note"])
+
+    def test_an_empty_fetch_is_never_reported_as_no_reviews(self) -> None:
+        empty = {"feed": {"entry": []}}
+        intel, _ = self.intel([empty])
+        out = intel.reviews("one", "111", "us")
+        self.assertEqual((out["source"], out["rows"]), ("none", []))
+        self.assertEqual(out["attempts"], 3)
+        self.assertIn("not evidence that the app has no reviews", out["note"])
+
+    def test_review_topics_carry_the_age_and_source(self) -> None:
+        intel, _ = self.intel([reviews()])
+        out = intel.review_topics("one", "111", "us")
+        self.assertEqual((out["review_source"], out["review_age_hours"], out["sample"]), ("live", 0.0, 3))
+        self.assertEqual(out["review_attempts"], 1)
 
 
 class StoreTests(unittest.TestCase):
