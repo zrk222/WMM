@@ -90,6 +90,9 @@ JOBS_SQL = (
 )
 
 
+# The worker renews an agent lease every 60 seconds; report only after a full renewal window is missed.
+LEASE_RENEWAL_SECONDS = 60
+
 STALE_RUN_SQL = (
     "SELECT id,attempts,created,lease FROM jobs WHERE app_id=? AND action='agent_run' AND status='RUNNING' "
     "ORDER BY created DESC,id DESC LIMIT 1"
@@ -103,7 +106,9 @@ def interrupted_run(store: Store, app_id: str) -> dict[str, object] | None:
     if row is None:
         return None
     lease = row["lease"]
-    if not isinstance(lease, (int, float)) or isinstance(lease, bool) or lease > time.time():
+    if not isinstance(lease, (int, float)) or isinstance(lease, bool):
+        return None
+    if lease + LEASE_RENEWAL_SECONDS > time.time():
         return None
     return dict(
         status="BLOCKED",

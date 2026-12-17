@@ -81,7 +81,7 @@ class ContextTests(unittest.TestCase):
         with connection(self.store.path, write=True) as db:
             db.execute(
                 "INSERT INTO jobs(id,app_id,action,data,status,created,updated,request_key,attempts,lease) VALUES('stale','sample-one','agent_run',?,'RUNNING','now','now','stale',1,?)",
-                ('{"envelope":{"task":"PRIVATE TASK TEXT"}}', time.time() - 120),
+                ('{"envelope":{"task":"PRIVATE TASK TEXT"}}', time.time() - 180),
             )
         value = snapshot(self.store, "sample-one")
         run = next(s for s in sources(value) if s["id"] == "interrupted_agent_run")
@@ -92,6 +92,10 @@ class ContextTests(unittest.TestCase):
         self.assertEqual(data_of(run)["attempts"], 1)
         self.assertIn("not replayed", cast(str, data_of(run)["next_action"]))
         self.assertNotIn("PRIVATE TASK TEXT", canonical(value))
+        with connection(self.store.path, write=True) as db:
+            db.execute("UPDATE jobs SET lease=? WHERE id='stale'", (time.time() - 5,))
+        renewed = snapshot(self.store, "sample-one")
+        self.assertFalse(any(s["id"] == "interrupted_agent_run" for s in sources(renewed)))
 
     def test_record_change_invalidates_fingerprint_without_raw_content(self):
         before = snapshot(self.store, "sample-one")
