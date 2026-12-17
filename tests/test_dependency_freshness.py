@@ -119,7 +119,7 @@ class DependencyFreshnessTests(unittest.TestCase):
         self.assertFalse(freshness.prepare(self.root, metadata(version, digest))["changed"])
         self.assert_unchanged()
 
-    def test_two_part_release_tags_propose_and_compare_with_padded_patch(self):
+    def test_two_part_release_tags_propose_and_compare_with_padded_patch(self) -> None:
         """Upstream also publishes MAJOR.MINOR tags; a newer minor must propose and an older one must not."""
         major, minor = (int(part) for part in CURRENT_VERSION.split(".")[:2])
         newer, older = f"{major}.{minor + 1}", f"{major}.{minor}"
