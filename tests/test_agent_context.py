@@ -66,7 +66,7 @@ class ContextTests(unittest.TestCase):
             )
         self.assertEqual(snapshot(self.store, "sample-one"), before)
 
-    def test_expired_agent_run_lease_is_reported_blocked_without_its_payload(self):
+    def test_expired_agent_run_lease_is_reported_blocked_without_its_payload(self) -> None:
         """A worker that died mid-inference must not leave a silently RUNNING run the owner never sees."""
         with connection(self.store.path, write=True) as db:
             db.execute(
