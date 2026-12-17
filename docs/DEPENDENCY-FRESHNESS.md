@@ -33,7 +33,8 @@ GitHub URL and provider `sha256:` asset digest. It downloads no binary. Missing
 digest evidence, downgrades, same-version hash changes, or unrelated workflow job
 baseline drift stop preparation. Updates change only `tools/ffmpeg-pin.json`;
 workflow and CI-baseline bytes remain untouched. Its closed schema permits only
-a stable version and lowercase SHA256. Windows checks validate this data through
+a stable version (MAJOR.MINOR or MAJOR.MINOR.PATCH, compared numerically) and lowercase
+SHA256. Windows checks validate this data through
 the helper before parsing JSON, construct the fixed official versioned URL, and
 retain the existing download/hash/execution checks. Failed pin readback restores
 the original data. Receipts bind the before/after data hashes.

@@ -12,13 +12,21 @@ from typing import TypedDict
 
 ROOT = Path(__file__).resolve().parents[1]
 PIN = "tools/ffmpeg-pin.json"
-VERSION = r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
+VERSION = r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?"
 LOCKS = (
     "requirements.txt",
     "docs/requirements-dev.txt",
     "docs/requirements-properties.txt",
     "docs/requirements-audit.txt",
 )
+
+
+def version_key(text: str) -> tuple[int, int, int]:
+    """Compare MAJOR.MINOR and MAJOR.MINOR.PATCH release tags as one ordered key."""
+    parts = [int(part) for part in text.split(".")]
+    if not 2 <= len(parts) <= 3:
+        raise ValueError("Expected a stable MAJOR.MINOR or MAJOR.MINOR.PATCH version")
+    return parts[0], parts[1], parts[2] if len(parts) == 3 else 0
 
 
 class Update(TypedDict):
@@ -140,7 +148,7 @@ def prepare(root: Path, metadata: object) -> Update:
     path = root / PIN
     before = path.read_bytes()
     version, digest, url = metadata_pin(metadata)
-    old, new = tuple(map(int, current["version"].split("."))), tuple(map(int, version.split(".")))
+    old, new = version_key(current["version"]), version_key(version)
     if new < old or (new == old and digest != current["sha256"]):
         raise ValueError("Downgrades and same-version digest changes are rejected")
     changed = new > old
