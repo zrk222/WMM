@@ -199,6 +199,9 @@ def operation_exceptions(store, app, user):
             rule_issue = rule_schedule_exception(db, app, principal, membership["version"])
             if rule_issue is not None:
                 cards.append(rule_issue)
+        stalled = _stalled_agent_run(db, app, principal)
+        if stalled is not None:
+            cards.append(stalled)
         try:
             return cards + _operation_rows(db, app, principal, tables) if "campaign_scopes" in tables else cards
         except Exception:  # noqa: BLE001 - preserve source-health card for unexpected failures
@@ -457,9 +460,6 @@ def _agent_review_cards(db, app, principal, role, tables):
             cards.append(_review_source_card(app, principal, role, safe_identity))
     if maker_source_unavailable:
         cards.append(_review_source_card(app, principal, role, "review-source"))
-    stalled = _stalled_agent_run(db, app, principal)
-    if stalled is not None:
-        cards.append(stalled)
     return list({card["id"]: card for card in cards}.values())
 
 
