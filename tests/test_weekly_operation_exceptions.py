@@ -31,6 +31,24 @@ class WeeklyOperationTests(unittest.TestCase):
 
         return active_work(self.store, self.store.app("sample"), self.owner if user == () else user)
 
+    def test_stalled_agent_run_raises_one_owner_card_until_its_lease_renews(self) -> None:
+        """A run whose worker stopped renewing must not stay invisible in the weekly review."""
+        with connection(self.store.path, write=True) as db:
+            db.execute(
+                "INSERT INTO jobs(id,app_id,action,data,status,created,updated,request_key,attempts,lease) "
+                "VALUES('stalled-run','sample','agent_run','{}','RUNNING','now','now','stalled-run',1,?)",
+                (time.time() - 180,),
+            )
+        cards = [c for c in self.cards() if c["category"] == "agent_run"]
+        self.assertEqual(len(cards), 1)
+        self.assertEqual(cards[0]["state"], "BLOCKED")
+        self.assertEqual(cards[0]["resolution_route"], "agents")
+        self.assertIn("not replayed", cards[0]["next_action"])
+        self.assertEqual(cards[0]["action"]["resource_id"], "stalled-run")
+        with connection(self.store.path, write=True) as db:
+            db.execute("UPDATE jobs SET lease=? WHERE id='stalled-run'", (time.time() + 600,))
+        self.assertEqual([c for c in self.cards() if c["category"] == "agent_run"], [])
+
     def test_active_work_lists_jobs_sequences_and_expiring_authority(self):
         from mission_control.worker import enqueue
 

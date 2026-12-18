@@ -28,6 +28,7 @@ function visibleWeeklyExceptions(value, principal) {
 function recoveryLabel(card) {
   if (card.category === 'scheduled_campaign') return 'Open schedule';
   if (card.category === 'rule_schedule') return 'Review scheduled rules';
+  if (card.category === 'agent_run') return 'Open agents';
   if (card.category === 'store_growth')
     return card.resolution_route === 'connections'
       ? 'Open Apple analytics setup'

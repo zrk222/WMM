@@ -98,6 +98,11 @@ test('store growth recovery checks the exact owner card and app revision', async
     action: { resource_id: 'growth-decision' },
   };
   assert.equal(c.recoveryLabel(card), 'Open Apple analytics setup');
+  assert.equal(
+    c.recoveryLabel({ category: 'agent_run', resolution_route: 'agents' }),
+    'Open agents',
+    'a stalled agent run opens the agents view rather than a generic recovery label',
+  );
   for (const scenario of [
     'current',
     'forged',
