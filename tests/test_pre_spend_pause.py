@@ -136,3 +136,58 @@ class IntentTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GatewayTest(unittest.TestCase):
+    def intent(self, observed_at: str = "2026-12-30T10:00:00+00:00") -> dict:
+        return pause_intent(proposal(), record(), observed_at=observed_at)
+
+    def test_body_matches_the_gateway_contract(self) -> None:
+        from mission_control.campaign_access import FIELDS
+        from mission_control.pre_spend_pause import gateway_body
+
+        body = gateway_body(self.intent(), observed_at="2026-12-30T10:05:00+00:00")
+        assert set(body) == set(FIELDS["pause"])
+        assert body["scope_id"] == SCOPE
+        assert body["intent_id"] == INTENT
+
+    def test_refuses_an_intent_past_its_approval_expiry(self) -> None:
+        from mission_control.pre_spend_pause import gateway_body
+
+        with self.assertRaises(Invalid):
+            gateway_body(self.intent(), observed_at="2027-01-07T10:00:00+00:00")
+
+    def test_refuses_a_tampered_intent(self) -> None:
+        from mission_control.pre_spend_pause import gateway_body
+
+        saved = self.intent()
+        saved["request"] = {"scope_id": SCOPE, "intent_id": str(uuid.uuid4())}
+        with self.assertRaises(Invalid):
+            gateway_body(saved, observed_at="2026-12-30T10:05:00+00:00")
+
+    def test_refuses_a_body_that_is_not_an_intent(self) -> None:
+        from mission_control.pre_spend_pause import gateway_body
+
+        with self.assertRaises(Invalid):
+            gateway_body({"scope_id": SCOPE, "intent_id": INTENT}, observed_at="2026-12-30T10:05:00+00:00")
+
+    def test_receipt_ties_the_result_to_the_proposal(self) -> None:
+        from mission_control.pre_spend_pause import receipt
+
+        saved = self.intent()
+        saved_receipt = receipt(saved, {"status": "PAUSED_campaign", "intent_id": INTENT})
+        assert saved_receipt["proposal_id"] == "b" * 64
+        assert saved_receipt["intent_sha256"] == saved["sha256"]
+        assert saved_receipt["status"] == "PAUSED_campaign"
+
+    def test_receipt_refuses_a_result_without_a_status(self) -> None:
+        from mission_control.pre_spend_pause import receipt
+
+        with self.assertRaises(Invalid):
+            receipt(self.intent(), {"intent_id": INTENT})
+
+    def test_receipt_refuses_an_empty_result(self) -> None:
+        from mission_control.pre_spend_pause import receipt
+
+        with self.assertRaises(Invalid):
+            receipt(self.intent(), {})

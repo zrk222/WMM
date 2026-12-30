@@ -115,3 +115,54 @@ def pause_intent(proposal: object, record: object, *, observed_at: str) -> dict:
         ],
     }
     return {**intent, "sha256": digest(intent)}
+
+
+RECEIPT_SCHEMA = "wmm.pre-spend.pause-receipt.v1"
+
+
+def gateway_body(intent: object, *, observed_at: str) -> dict:
+    """Return exactly the body the campaign pause action accepts, or refuse."""
+    from .campaign_access import FIELDS
+
+    if not isinstance(intent, dict) or intent.get("schema") != INTENT_SCHEMA:
+        raise Invalid("Provide a saved pause intent")
+    stored = {key: value for key, value in intent.items() if key != "sha256"}
+    if digest(stored) != intent.get("sha256"):
+        raise Invalid("The pause intent does not match its own fingerprint")
+    if iso_time(observed_at) >= iso_time(intent["expires_at"]):
+        raise Invalid("The pause approval expired before the pause was sent")
+    request = intent["request"]
+    if not isinstance(request, dict) or set(request) != set(FIELDS["pause"]):
+        raise Invalid("The pause request does not carry the gateway's exact fields")
+    body = {"scope_id": reference(request["scope_id"]), "intent_id": reference(request["intent_id"])}
+    if set(body) != set(FIELDS["pause"]):
+        raise Invalid("The pause body drifted from the gateway contract")
+    return body
+
+
+def receipt(intent: object, result: object) -> dict:
+    """Tie the gateway's own result to the proposal that was approved."""
+    if not isinstance(intent, dict) or intent.get("schema") != INTENT_SCHEMA:
+        raise Invalid("Provide a saved pause intent")
+    if not isinstance(result, dict) or not result:
+        raise Invalid("Provide the gateway's result")
+    status = result.get("status")
+    if not isinstance(status, str) or not status:
+        raise Invalid("The gateway result carries no status")
+    record = {
+        "schema": RECEIPT_SCHEMA,
+        "proposal_id": intent["proposal_id"],
+        "approval_sha256": intent["approval_sha256"],
+        "intent_sha256": intent["sha256"],
+        "scope_id": intent["request"]["scope_id"],
+        "intent_id": intent["request"]["intent_id"],
+        "request_hash": intent["request_hash"],
+        "cost": intent["cost"],
+        "status": status,
+        "result_sha256": digest(result),
+        "boundaries": [
+            "The gateway's provider readback is the proof the campaign paused; this receipt records what it returned.",
+            "A pause stops future spend; it refunds nothing already spent.",
+        ],
+    }
+    return {**record, "sha256": digest(record)}
