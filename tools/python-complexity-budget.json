@@ -6,7 +6,7 @@
     "mission_control/ios_studio.py:_dispatch": 30,
     "mission_control/market_research.py:validate_snapshot": 29,
     "mission_control/operation_runtime.py:execute": 29,
-    "mission_control/server.py:get_app": 43,
+    "mission_control/server.py:get_app": 34,
     "mission_control/weekly_inbox.py:_agent_review_cards": 26
   },
   "modules": {
