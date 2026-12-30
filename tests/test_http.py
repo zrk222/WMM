@@ -455,6 +455,10 @@ class HTTPTests(unittest.TestCase):
         self.assertIn("frame-ancestors 'none'", headers["Content-Security-Policy"])
         self.assertEqual(self.request("/style.css")[0], 200)
         self.assertEqual(self.request("/app.mjs")[0], 200)
+        for script in ("/pre-spend-guard.mjs", "/app-results.mjs", "/ui-stories.js"):
+            code, body, headers = self.request(script)
+            self.assertEqual(code, 200, script)
+            self.assertIn("javascript", headers["Content-Type"])
         self.assertEqual(len(self.request("/api/apps/sample-one")[1]["stages"]), 12)
         self.assertEqual(self.request("/missing")[0], 404)
 
