@@ -16,6 +16,7 @@ from .common import Invalid, canonical, digest, now, required, uid
 from .db import connection
 from .pre_spend import candidates, editor_export, inventory, parse_export, score_terms, waste_card
 from .review_access import member
+from .store import Store
 
 UPLOAD_KEYS = {"export_text", "source", "currency", "minimum_window_days"}
 SCORE_KEYS = {"inventory_sha256", "scores", "model", "scored_at"}
@@ -28,7 +29,7 @@ def _exact(value: object, keys: set[str], label: str) -> dict:
     return value
 
 
-def _owner(store, app_id: str, owner: str) -> str:
+def _owner(store: Store, app_id: str, owner: str) -> str:
     """Only a verified owner of this app may save or read its guard artifacts."""
     if not isinstance(owner, str) or not owner.strip():
         raise PermissionError("A verified owner is required")
@@ -47,7 +48,7 @@ def _artifact(value: str) -> dict:
     return parsed
 
 
-def upload(store, app_id: str, owner: str, body: object) -> dict:
+def upload(store: Store, app_id: str, owner: str, body: object) -> dict:
     """Parse one search-term export and save it as this owner's inventory."""
     _owner(store, app_id, owner)
     data = _exact(body, UPLOAD_KEYS, "inventory upload")
@@ -80,7 +81,7 @@ def upload(store, app_id: str, owner: str, body: object) -> dict:
     return {"id": record_id, "sha256": artifact["sha256"], "totals": artifact["totals"]}
 
 
-def score(store, app_id: str, owner: str, body: object) -> dict:
+def score(store: Store, app_id: str, owner: str, body: object) -> dict:
     """Score the terms of one saved inventory and save the scoring beside it."""
     _owner(store, app_id, owner)
     data = _exact(body, SCORE_KEYS, "scoring")
@@ -117,7 +118,7 @@ def score(store, app_id: str, owner: str, body: object) -> dict:
     return {"id": record_id, "sha256": artifact["sha256"], "count": len(artifact["scores"])}
 
 
-def card(store, app_id: str, owner: str, body: object) -> dict:
+def card(store: Store, app_id: str, owner: str, body: object) -> dict:
     """Build the waste card and the negative sheet from two saved artifacts."""
     _owner(store, app_id, owner)
     data = _exact(body, CARD_KEYS, "waste card")
@@ -141,7 +142,7 @@ def card(store, app_id: str, owner: str, body: object) -> dict:
     return {"card": saved, "sheet": editor_export(saved), "sha256": saved["sha256"]}
 
 
-def saved(store, app_id: str, owner: str) -> dict:
+def saved(store: Store, app_id: str, owner: str) -> dict:
     """List the fingerprints this owner can build a card from."""
     _owner(store, app_id, owner)
     with connection(store.path) as db:
