@@ -1200,6 +1200,29 @@ class PmfResearchRow(TypedDict):
     created: str
 
 
+class PreSpendInventoriesRow(TypedDict):
+    app_id: str
+    owner: str
+    id: str
+    source: str
+    currency: str
+    minimum_window_days: int
+    artifact: str
+    sha256: str
+    created: str
+
+
+class PreSpendScoresRow(TypedDict):
+    app_id: str
+    owner: str
+    id: str
+    inventory_sha256: str
+    model: str
+    artifact: str
+    sha256: str
+    created: str
+
+
 class ProductionProfilesRow(TypedDict):
     app_id: str
     id: str
