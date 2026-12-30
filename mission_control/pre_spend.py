@@ -71,7 +71,7 @@ def _csv_rows(text):
     return rows
 
 
-def parse_export(text):
+def parse_export(text: str) -> list[dict]:
     """Read a search-term export as text; unparseable money is rejected, never zeroed."""
     rows = []
     for index, row in enumerate(_csv_rows(text), start=2):
@@ -99,7 +99,9 @@ def parse_export(text):
     return rows
 
 
-def inventory(rows, *, app_id, source, currency, minimum_window_days):
+def inventory(
+    rows: list[dict], *, app_id: str, source: str, currency: str, minimum_window_days: int
+) -> dict:
     """Bind exported rows to one app, source and currency as hash-carrying evidence."""
     if source not in SOURCES:
         raise Invalid("Use a supported paid query source")
@@ -176,7 +178,7 @@ def _policy(value):
     }
 
 
-def score_terms(terms, scores, *, model, scored_at):
+def score_terms(terms: list[str], scores: list[dict], *, model: str, scored_at: str) -> dict:
     """Record the agent's intent scores with their reasons, and refuse an unsupported one."""
     if not isinstance(model, str) or not model.strip() or len(model) > 120:
         raise Invalid("Name the model that scored the terms")
@@ -219,7 +221,7 @@ def score_terms(terms, scores, *, model, scored_at):
     return {**report, "sha256": digest(report)}
 
 
-def candidates(inv, scoring, policy):
+def candidates(inv: dict, scoring: dict, policy: dict) -> dict:
     """Split inventory rows into flagged candidates and the reasons others were left alone."""
     policy = _policy(policy)
     if not isinstance(inv, dict) or inv.get("schema") != INVENTORY_SCHEMA:
@@ -331,7 +333,7 @@ def candidates(inv, scoring, policy):
     return {**report, "sha256": digest(report)}
 
 
-def waste_card(result, *, expiry, destinations):
+def waste_card(result: dict, *, expiry: str, destinations: dict) -> dict:
     """Build the one card the owner approves: terms, destinations, money and expiry."""
     if not isinstance(result, dict) or result.get("schema") != "wmm.pre-spend.candidates.v1":
         raise Invalid("Provide a saved candidate result")
@@ -388,7 +390,7 @@ def waste_card(result, *, expiry, destinations):
 EDITOR_COLUMNS = ("Campaign", "Ad Group", "Keyword", "Match Type", "Status")
 
 
-def editor_export(card):
+def editor_export(card: dict) -> str:
     """Write the approved list in Google Ads Editor's negative keyword column shape."""
     if not isinstance(card, dict) or card.get("schema") != CARD_SCHEMA:
         raise Invalid("Provide a saved waste card")
@@ -401,7 +403,7 @@ def editor_export(card):
     return buffer.getvalue()
 
 
-def facts(result):
+def facts(result: dict) -> dict:
     """Project a candidate result into rule facts so a pause rule can see real spend."""
     if not isinstance(result, dict) or result.get("schema") != "wmm.pre-spend.candidates.v1":
         raise Invalid("Provide a saved candidate result")
@@ -434,7 +436,7 @@ PAUSE_COLUMNS = (
 )
 
 
-def pause_policy(value):
+def pause_policy(value: dict) -> dict:
     keys = {
         "schema",
         "target_cost_per_download_minor",
@@ -471,7 +473,7 @@ def _pause_row(value):
     return row
 
 
-def pause_proposals(rows, policy, *, observed_at):
+def pause_proposals(rows: list[dict], policy: dict, *, observed_at: str) -> dict:
     """Propose a pause for a campaign spending past its target; never pause anything."""
     policy = pause_policy(policy)
     iso_time(observed_at)
