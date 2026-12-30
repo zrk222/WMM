@@ -11,7 +11,6 @@ from mission_control.pre_spend import parse_export
 
 ROOT = Path(__file__).resolve().parents[1]
 SAVED = {
-    "developer_token": "developer-token-value",
     "client_id": "client-id-value",
     "client_secret": "client-secret-value",
     "refresh_token": "refresh-token-value",
@@ -89,8 +88,7 @@ class ReadTest(unittest.TestCase):
         self.assertNotIn("scope", token_call["body"])
         for call in (account_call, terms_call):
             self.assertTrue(call["url"].startswith("https://googleads.googleapis.com/v26/customers/1234567890/"))
-            self.assertEqual(call["headers"]["developer-token"], "developer-token-value")
-            self.assertEqual(call["headers"]["Authorization"], "Bearer short-lived-token")
+            self.assertEqual(call["headers"], {"Authorization": "Bearer short-lived-token"})
         self.assertIn("segments.date BETWEEN '2026-12-06' AND '2026-12-20'", terms_call["body"]["query"])
 
     def test_money_arrives_in_minor_units_and_the_window_carries_the_account_zone(self):

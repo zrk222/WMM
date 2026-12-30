@@ -1,9 +1,11 @@
 """Read-only Google Ads search-term reads: one fixed query, no mutation path.
 
-The credential is an OAuth refresh token for the ``adwords`` scope plus a
-developer token. Google publishes no read-only scope for this API, so read-only
-is a property of this module: it issues one token exchange and two reporting
-queries, and it contains no mutate call to reach.
+The credential is an OAuth client and refresh token for the ``adwords`` scope.
+Google sunset developer tokens on 9 September 2026: access levels now belong to
+the Google Cloud project that owns the OAuth client, and a token sent in a header
+is optional and ignored. Google publishes no read-only scope for this API, so
+read-only is a property of this module: it issues one token exchange and two
+reporting queries, and it contains no mutate call to reach.
 """
 
 from __future__ import annotations
@@ -33,7 +35,7 @@ MAX_DAYS = 90
 MAX_ROWS = 10000
 CUSTOMER = re.compile(r"^[0-9]{10}$")
 DAY = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
-CREDENTIAL_FIELDS = ("developer_token", "client_id", "client_secret", "refresh_token", "customer_id")
+CREDENTIAL_FIELDS = ("client_id", "client_secret", "refresh_token", "customer_id")
 COLUMNS = (
     "term",
     "campaign",
@@ -55,6 +57,7 @@ BOUNDARIES = (
     "Reported spend is what the provider charged for these searches; it is not a forecast.",
     "Conversions are the provider's own count and do not prove paid customers.",
     "A fraction of a conversion still protects its term, so fractional counts round up.",
+    "Access level belongs to the Google Cloud project that owns the OAuth client; a test project reads test accounts only.",
 )
 
 
@@ -68,7 +71,7 @@ class AdsReadError(Invalid):
 
 
 def credential(value: object) -> dict:
-    """Accept exactly the five fields a read needs, and nothing that could sign in."""
+    """Accept exactly the four fields a read needs, and nothing that could sign in."""
     if not isinstance(value, dict) or set(value) != set(CREDENTIAL_FIELDS):
         raise Invalid("Use the exact Google Ads credential fields")
     saved = {name: required(value[name], name.replace("_", " ").title(), 400) for name in CREDENTIAL_FIELDS}
@@ -144,9 +147,7 @@ def access_token(saved: dict) -> str:
 def _call(saved: dict, token: str, query: str) -> list[dict]:
     """Send one GAQL reporting query to the customer's own account."""
     url = f"{HOST}/{API_VERSION}/customers/{quote(saved['customer_id'])}/googleAds:search"
-    payload = _post(
-        url, {"Authorization": "Bearer " + token, "developer-token": saved["developer_token"]}, {"query": query}
-    )
+    payload = _post(url, {"Authorization": "Bearer " + token}, {"query": query})
     if payload.get("nextPageToken"):
         raise AdsReadError("RESULT_TOO_LARGE", "The window returned more rows than one read; narrow it")
     rows = payload.get("results", [])
