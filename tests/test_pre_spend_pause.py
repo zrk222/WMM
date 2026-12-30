@@ -37,17 +37,24 @@ def proposal(**overrides: object) -> dict:
     return value
 
 
-def record(**overrides: object) -> dict:
-    values: dict[str, object] = {
-        "owner": "synthetic-owner",
-        "approved_at": "2026-12-30T09:00:00+00:00",
-        "expires_at": "2027-01-06T09:00:00+00:00",
-        "scope_id": SCOPE,
-        "intent_id": INTENT,
-        "request_hash": REQUEST,
-    }
-    values.update(overrides)
-    return approval(proposal(), **values)
+def record(
+    *,
+    owner: str = "synthetic-owner",
+    approved_at: str = "2026-12-30T09:00:00+00:00",
+    expires_at: str = "2027-01-06T09:00:00+00:00",
+    scope_id: str = SCOPE,
+    intent_id: str = INTENT,
+    request_hash: str = REQUEST,
+) -> dict:
+    return approval(
+        proposal(),
+        owner=owner,
+        approved_at=approved_at,
+        expires_at=expires_at,
+        scope_id=scope_id,
+        intent_id=intent_id,
+        request_hash=request_hash,
+    )
 
 
 class ApprovalTest(unittest.TestCase):
