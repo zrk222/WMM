@@ -11,7 +11,7 @@ INTENT = str(uuid.uuid4())
 REQUEST = "a" * 64
 
 
-def proposal(**overrides):
+def proposal(**overrides: object) -> dict:
     value = {
         "id": "b" * 64,
         "rule_id": "pause.two_x_target",
@@ -37,7 +37,7 @@ def proposal(**overrides):
     return value
 
 
-def record(**overrides):
+def record(**overrides: object) -> dict:
     values = {
         "owner": "synthetic-owner",
         "approved_at": "2026-12-30T09:00:00+00:00",
