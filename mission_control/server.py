@@ -465,8 +465,7 @@ class Handler(BaseHTTPRequestHandler):
 
             return get(self, parts)
         if len(parts) >= 4 and parts[3] == "video-edit-renders":
-            if urlparse(self.path).query:
-                raise Invalid("Use the exact edited video address")
+            self.exact_query("Use the exact edited video address")
             from .video_edit_jobs import EditRenders
 
             if len(parts) == 4:
@@ -475,8 +474,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.video(app_id, parts[4], parts[5] == "download", edited=True)
             raise KeyError("Edited video route not found")
         if len(parts) >= 4 and parts[3] == "video-projects":
-            if urlparse(self.path).query:
-                raise Invalid("Use the exact video project address")
+            self.exact_query("Use the exact video project address")
             from .video_edit_projects import Projects
 
             projects = Projects(store)
@@ -486,20 +484,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, projects.read(app_id, parts[4]))
             raise KeyError("Video project route not found")
         if parts[3:] == ["native-renders"]:
-            if urlparse(self.path).query:
-                raise Invalid("Use the exact native history address")
+            self.exact_query("Use the exact native history address")
             from .creative_rendering import Renders
 
             return self.send(200, Renders(store).list(app_id))
         if parts[3:] == ["workflow-telemetry"]:
-            if urlparse(self.path).query:
-                raise Invalid("Use the exact workflow telemetry address")
+            self.exact_query("Use the exact workflow telemetry address")
             from .workflow_telemetry import monitor
 
             return self.send(200, monitor(store, app_id, cast(WorkerHealthHook, self.server.service).worker_health()))
         if parts[3:] == ["reports", "summary"]:
-            if urlparse(self.path).query:
-                raise Invalid("Use the exact app summary report address")
+            self.exact_query("Use the exact app summary report address")
             from .ios_reports import read
             from .operation_authority import bound_owner, protected
 
@@ -512,18 +507,15 @@ class Handler(BaseHTTPRequestHandler):
             except PermissionError:
                 return self.send(200, read(store, app_id, include_handoffs=False))
         if parts[3:] == ["subscription-growth"]:
-            if urlparse(self.path).query:
-                raise Invalid("Use the exact subscription review address")
+            self.exact_query("Use the exact subscription review address")
             return self.send(200, self.server.service.subscription_review(app_id))
         if parts[3:] == ["subscription-growth", "history"]:
-            if urlparse(self.path).query:
-                raise Invalid("Use the exact growth review history address")
+            self.exact_query("Use the exact growth review history address")
             from .growth_review_store import GrowthReviews
 
             return self.send(200, GrowthReviews(store).list(app_id))
         if parts[3:] == ["customer-workflows"]:
-            if urlparse(self.path).query:
-                raise Invalid("Use the exact customer workflow history address")
+            self.exact_query("Use the exact customer workflow history address")
             from .customer_workflow_store import CustomerWorkflows
 
             return self.send(200, CustomerWorkflows(store).list(app_id))
@@ -535,8 +527,7 @@ class Handler(BaseHTTPRequestHandler):
 
             return self.send(200, discovery(store.app(app_id), "meta_media_buyer" if query else None))
         if parts[3:] == ["cloud-connection"]:
-            if urlparse(self.path).query:
-                raise Invalid("Use the exact personal cloud connection address")
+            self.exact_query("Use the exact personal cloud connection address")
             from .cloud_connection import CloudConnections
             from .db import connection as db_connection
             from .review_access import member
@@ -551,11 +542,14 @@ class Handler(BaseHTTPRequestHandler):
 
             return get(self, app_id, parts[4:])
         if parts[3:] == ["jobs"]:
-            if urlparse(self.path).query:
-                raise Invalid("Use the exact app job history address")
+            self.exact_query("Use the exact app job history address")
             from .worker import jobs
 
             return self.send(200, jobs(store, app_id))
+        if parts[3:4] == ["pre-spend"]:
+            from .pre_spend_http import get
+
+            return get(self, app_id, parts[4:])
         if parts[3:] == ["activity", "history"]:
             return self.get_activity(app_id)
         if len(parts) == 3:
@@ -591,8 +585,7 @@ class Handler(BaseHTTPRequestHandler):
         """Expose local setup detail with no request target or network side effect."""
         from .setup_http import get
 
-        if urlparse(self.path).query:
-            raise Invalid("Use the exact setup proposal address")
+        self.exact_query("Use the exact setup proposal address")
         return self.send(200, get(self.server.service.store, parts[2], parts[4:]))
 
     def get_instrumentation(self, parts: list[str]) -> object:
@@ -621,8 +614,7 @@ class Handler(BaseHTTPRequestHandler):
         """Keep exact social progress validation separate from general app routing."""
         from .social_flows import Flows, public
 
-        if urlparse(self.path).query:
-            raise Invalid("Use the exact social progress address")
+        self.exact_query("Use the exact social progress address")
         return self.send(200, public(Flows(self.server.service.store, self.server.server_port).get(app_id, identity)))
 
     def get_asset(self, parts: list[str]) -> object:
@@ -693,8 +685,7 @@ class Handler(BaseHTTPRequestHandler):
         """Expose app-owned history or the exact Hypit preview/download route."""
         from .hypit_jobs import HypitRenders
 
-        if urlparse(self.path).query:
-            raise Invalid("Use the exact Hypit artifact address")
+        self.exact_query("Use the exact Hypit artifact address")
         if len(parts) == 4:
             return self.send(200, HypitRenders(self.server.service.store).list(parts[2]))
         if len(parts) != 6 or parts[5] not in ("preview", "download"):
@@ -1026,8 +1017,7 @@ class Handler(BaseHTTPRequestHandler):
         if action == "campaign-inputs" and len(parts) == 4:
             from .campaign_inputs import CampaignInputs
 
-            if urlparse(self.path).query:
-                raise Invalid("Use the exact campaign input collection address")
+            self.exact_query("Use the exact campaign input collection address")
             return self.send(201, CampaignInputs(service.store).start(app_id, data))
         if action == "agent-handoffs":
             if len(parts) != 4:
@@ -1072,6 +1062,7 @@ class Handler(BaseHTTPRequestHandler):
             "attribution": self.post_attribution,
             "install-attribution": self.post_install_import,
             "automation": self.post_automation,
+            "pre-spend": self.post_pre_spend,
             "cloud-connection": self.post_cloud_connection,
             "connections": self.post_connection,
             "experiments": self.post_experiment,
@@ -1102,8 +1093,7 @@ class Handler(BaseHTTPRequestHandler):
         """Prepare exact tracking reads, approve their owned jobs or stop one saved run."""
         from .experiment_tracking import Tracking
 
-        if urlparse(self.path).query:
-            raise Invalid("Use the exact tracking action address")
+        self.exact_query("Use the exact tracking action address")
         service = Tracking(self.server.service.store)
         if len(parts) == 5 and parts[4] == "prepare":
             return self.send(200, service.prepare(parts[2], data))
@@ -1190,8 +1180,18 @@ class Handler(BaseHTTPRequestHandler):
     def automation_owner_session(self) -> AutomationOwnerSession:
         return local_owner_session(self.session(), self.server.identities)
 
+    def exact_query(self, message: str) -> None:
+        """Reject a query string on an address that accepts only its exact path."""
+        if urlparse(self.path).query:
+            raise Invalid(message)
+
     def post_automation(self, parts: list[str], data: JsonObject) -> object:
         from .automation_http import post
+
+        return post(self, parts, data)
+
+    def post_pre_spend(self, parts: list[str], data: JsonObject) -> object:
+        from .pre_spend_http import post
 
         return post(self, parts, data)
 
@@ -1223,8 +1223,7 @@ class Handler(BaseHTTPRequestHandler):
         """Approve exact reviewed actions or stop owned work in the selected app only."""
         from .sequence_store import Sequences
 
-        if urlparse(self.path).query:
-            raise Invalid("Use the exact sequence action address")
+        self.exact_query("Use the exact sequence action address")
         service = Sequences(self.server.service.store, self.server.service.operator)
         if len(parts) == 5 and parts[4] == "approve":
             return self.send(201, service.approve(parts[2], data))
@@ -1427,8 +1426,7 @@ class Handler(BaseHTTPRequestHandler):
         """Keep human approval outside bearer tools with fresh verified session identity."""
         from .agent_review_http import human
 
-        if urlparse(self.path).query:
-            raise Invalid("Use the exact human review address")
+        self.exact_query("Use the exact human review address")
         user = self.server.identities.fresh(self.session())
         return self.send(200, human(self.server.service.store, parts[2], parts[4:], user, data))
 
