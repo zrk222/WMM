@@ -3,6 +3,7 @@ import {
   acquisitionForm,
   appForm,
   evidenceForm,
+  download,
   evidenceView,
   takeModalReturnFocus,
   modalTab,
@@ -14,6 +15,7 @@ import { agentAccessView } from './agent-access.mjs';
 import { automationDecorateWorkflow } from './workflow-automation.mjs';
 import { connectionsView } from './app-connections.mjs';
 import { formSubmit, handleAction } from './app-events.mjs';
+import { preSpendMount } from './pre-spend-guard.mjs';
 import { goalOverview, guidedView } from './guided-workflow.mjs';
 import { growthReviewServices, resultsView, samplePreview } from './app-results.mjs';
 import { installImportDetect } from './app-install.mjs';
@@ -225,6 +227,16 @@ function render() {
     research: researchView,
   };
   $('#main').innerHTML = views[state.view]();
+  if (state.view === 'results') {
+    const guard = $('#pre-spend');
+    if (guard)
+      preSpendMount(guard, {
+        api,
+        appId: state.app,
+        esc,
+        saveFile: (name, text) => download(name, text, 'text/csv'),
+      });
+  }
   const runtimeAnchor =
     state.view === 'activity' ? $('#activity-campaign') : $('#main .page-heading');
   if (['agents', 'activity'].includes(state.view))
