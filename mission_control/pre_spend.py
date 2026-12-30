@@ -253,6 +253,8 @@ def candidates(inv: dict, scoring: dict, policy: dict) -> dict:
                 }
             )
             continue
+        if score is None:
+            raise Invalid("A scored term lost its score record")
         pattern = next((item for item in policy["stop_patterns"] if item in term), None)
         below = score["score"] < policy["threshold"]
         if not (below or pattern):
