@@ -228,3 +228,110 @@ class CardTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PauseTest(unittest.TestCase):
+    def policy(self, **overrides):
+        value = {
+            "schema": "wmm.pre-spend.pause-policy.v1",
+            "target_cost_per_download_minor": 1000,
+            "double_multiple": 2,
+            "zero_conversion_multiple": 3,
+            "minimum_running_days": 14,
+        }
+        value.update(overrides)
+        return value
+
+    def row(self, **overrides):
+        value = {
+            "campaign_id": "camp-1",
+            "campaign_name": "Brand Search",
+            "status": "ACTIVE",
+            "currency": "USD",
+            "spend_minor": 90000,
+            "downloads": 30,
+            "cost_per_download_minor": 3000,
+            "conversions": 0,
+            "running_days": 20,
+        }
+        value.update(overrides)
+        return value
+
+    def test_three_x_with_zero_conversions_proposes_pause(self):
+        from mission_control.pre_spend import pause_proposals
+
+        result = pause_proposals([self.row()], self.policy(), observed_at="2026-12-20T09:00:00+00:00")
+        assert len(result["proposals"]) == 1
+        proposal = result["proposals"][0]
+        assert proposal["rule_id"] == "pause.three_x_target_zero_conversions"
+        assert proposal["tool"] == "campaign.pause"
+        assert proposal["cost"]["multiple_of_target"] == "3.00"
+        assert proposal["cost"]["basis"] == "PROVIDER_REPORTED_SPEND_AND_DOWNLOADS"
+        assert proposal["requires"] == ["OWNER_APPROVAL_OF_THIS_PAUSE"]
+
+    def test_two_x_proposes_pause(self):
+        from mission_control.pre_spend import pause_proposals
+
+        result = pause_proposals(
+            [self.row(cost_per_download_minor=2100)], self.policy(), observed_at="2026-12-20T09:00:00+00:00"
+        )
+        assert result["proposals"][0]["rule_id"] == "pause.two_x_target"
+
+    def test_converting_campaign_is_never_proposed(self):
+        from mission_control.pre_spend import pause_proposals
+
+        result = pause_proposals(
+            [self.row(conversions=2, cost_per_download_minor=9000)],
+            self.policy(),
+            observed_at="2026-12-20T09:00:00+00:00",
+        )
+        assert result["proposals"] == []
+        assert result["left_alone"][0]["left_alone_because"] == ["PROTECTED_CONVERSION"]
+
+    def test_young_campaign_is_left_alone(self):
+        from mission_control.pre_spend import pause_proposals
+
+        result = pause_proposals(
+            [self.row(running_days=5, cost_per_download_minor=9000)],
+            self.policy(),
+            observed_at="2026-12-20T09:00:00+00:00",
+        )
+        assert result["proposals"] == []
+        assert result["left_alone"][0]["left_alone_because"] == ["WINDOW_TOO_SHORT"]
+
+    def test_missing_cost_is_not_treated_as_zero(self):
+        from mission_control.pre_spend import pause_proposals
+
+        result = pause_proposals(
+            [self.row(cost_per_download_minor=None)], self.policy(), observed_at="2026-12-20T09:00:00+00:00"
+        )
+        assert result["proposals"] == []
+        assert result["left_alone"][0]["left_alone_because"] == ["MISSING_COST"]
+
+    def test_paused_campaign_is_not_proposed(self):
+        from mission_control.pre_spend import pause_proposals
+
+        result = pause_proposals(
+            [self.row(status="PAUSED", cost_per_download_minor=9000)],
+            self.policy(),
+            observed_at="2026-12-20T09:00:00+00:00",
+        )
+        assert result["proposals"] == []
+        assert result["left_alone"][0]["left_alone_because"] == ["NOT_ACTIVE"]
+
+    def test_identical_facts_keep_the_same_proposal_id(self):
+        from mission_control.pre_spend import pause_proposals
+
+        first = pause_proposals([self.row()], self.policy(), observed_at="2026-12-20T09:00:00+00:00")
+        second = pause_proposals([self.row()], self.policy(), observed_at="2026-12-21T09:00:00+00:00")
+        assert first["proposals"][0]["id"] == second["proposals"][0]["id"]
+
+    def test_target_must_be_above_zero(self):
+        from mission_control.pre_spend import pause_proposals
+
+        with self.assertRaises(Invalid):
+            pause_proposals(
+                [self.row()],
+                self.policy(target_cost_per_download_minor=0),
+                observed_at="2026-12-20T09:00:00+00:00",
+            )

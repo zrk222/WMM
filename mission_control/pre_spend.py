@@ -353,7 +353,9 @@ def waste_card(result, *, expiry, destinations):
                 "spend_minor": 0,
             },
         )
-        entry["terms"].append({"term": item["term"], "match_type": "EXACT", "score": item["score"], "flag": item["flag"]})
+        entry["terms"].append(
+            {"term": item["term"], "match_type": "EXACT", "score": item["score"], "flag": item["flag"]}
+        )
         entry["spend_minor"] += item["spend_minor"]
     for entry in groups.values():
         entry["terms"].sort(key=lambda item: item["term"].casefold())
@@ -414,3 +416,148 @@ def facts(result):
             "row_count": counts["rows"],
         }
     }
+
+
+PAUSE_SCHEMA = "wmm.pre-spend.pause-policy.v1"
+PAUSE_COLUMNS = (
+    "campaign_id",
+    "campaign_name",
+    "status",
+    "currency",
+    "spend_minor",
+    "downloads",
+    "cost_per_download_minor",
+    "conversions",
+    "running_days",
+)
+
+
+def pause_policy(value):
+    keys = {
+        "schema",
+        "target_cost_per_download_minor",
+        "double_multiple",
+        "zero_conversion_multiple",
+        "minimum_running_days",
+    }
+    if not isinstance(value, dict) or set(value) != keys or value["schema"] != PAUSE_SCHEMA:
+        raise Invalid("Use the exact pause policy fields")
+    target = amount(value["target_cost_per_download_minor"], "Target cost per download")
+    if target <= 0:
+        raise Invalid("A target cost per download above zero is required to compare spend")
+    for name, low, high in (("double_multiple", 2, 10), ("zero_conversion_multiple", 2, 20)):
+        if type(value[name]) is not int or not low <= value[name] <= high:
+            raise Invalid("Use a whole multiple from " + str(low) + " to " + str(high))
+    if type(value["minimum_running_days"]) is not int or not 1 <= value["minimum_running_days"] <= 90:
+        raise Invalid("Use a minimum running window of 1-90 days")
+    if value["zero_conversion_multiple"] < value["double_multiple"]:
+        raise Invalid("The zero-conversion multiple cannot be lower than the first multiple")
+    return {name: value[name] for name in keys}
+
+
+def _pause_row(value):
+    if not isinstance(value, dict) or set(value) != set(PAUSE_COLUMNS):
+        raise Invalid("Use the exact campaign cost row fields")
+    row = {name: value[name] for name in PAUSE_COLUMNS}
+    for name in ("campaign_id", "campaign_name", "status", "currency"):
+        row[name] = required(row[name], name.replace("_", " ").title(), MAX_TERM)
+    for name in ("spend_minor", "downloads", "conversions", "running_days"):
+        if row[name] is not None:
+            row[name] = _count(row[name], name.replace("_", " ").title())
+    if row["cost_per_download_minor"] is not None:
+        row["cost_per_download_minor"] = _count(row["cost_per_download_minor"], "Cost per download")
+    return row
+
+
+def pause_proposals(rows, policy, *, observed_at):
+    """Propose a pause for a campaign spending past its target; never pause anything."""
+    policy = pause_policy(policy)
+    iso_time(observed_at)
+    if not isinstance(rows, list) or not rows:
+        raise Invalid("Provide at least one campaign cost row")
+    if len({row["campaign_id"] for row in (_pause_row(item) for item in rows)}) != len(rows):
+        raise Invalid("Each campaign appears once")
+    policy_sha = digest(policy)
+    target = policy["target_cost_per_download_minor"]
+    first = target * policy["double_multiple"]
+    second = target * policy["zero_conversion_multiple"]
+    proposals, left = [], []
+    for item in rows:
+        row = _pause_row(item)
+        reason = None
+        if row["status"] != "ACTIVE":
+            reason = "NOT_ACTIVE"
+        elif row["conversions"]:
+            reason = "PROTECTED_CONVERSION"
+        elif row["running_days"] is None or row["running_days"] < policy["minimum_running_days"]:
+            reason = "WINDOW_TOO_SHORT"
+        elif row["cost_per_download_minor"] is None:
+            reason = "MISSING_COST"
+        elif row["conversions"] is None:
+            reason = "MISSING_CONVERSIONS"
+        if reason:
+            left.append({"campaign_id": row["campaign_id"], "left_alone_because": [reason]})
+            continue
+        cost = row["cost_per_download_minor"]
+        rule = None
+        if cost >= second and not row["conversions"]:
+            rule = ("pause.three_x_target_zero_conversions", 950)
+        elif cost >= first:
+            rule = ("pause.two_x_target", 900)
+        if rule is None:
+            left.append({"campaign_id": row["campaign_id"], "left_alone_because": ["WITHIN_TARGET"]})
+            continue
+        multiple = f"{cost / target:.2f}"
+        proposals.append(
+            {
+                "id": digest(["pause", policy_sha, row["campaign_id"], rule[0], cost, row["spend_minor"]]),
+                "rule_id": rule[0],
+                "priority": rule[1],
+                "status": "PROPOSED",
+                "action": "Pause campaign",
+                "tool": "campaign.pause",
+                "reason": "Cost per download is "
+                + multiple
+                + "x the target after "
+                + str(row["running_days"])
+                + " days with "
+                + ("no confirmed conversion" if not row["conversions"] else "confirmed conversions"),
+                "requires": ["OWNER_APPROVAL_OF_THIS_PAUSE"],
+                "cooldown": "P1D",
+                "campaign": {
+                    "id": row["campaign_id"],
+                    "name": row["campaign_name"],
+                    "status": row["status"],
+                },
+                "cost": {
+                    "currency": row["currency"],
+                    "spend_minor": row["spend_minor"],
+                    "cost_per_download_minor": cost,
+                    "target_cost_per_download_minor": target,
+                    "multiple_of_target": multiple,
+                    "basis": "PROVIDER_REPORTED_SPEND_AND_DOWNLOADS",
+                    "note": (
+                        "Spend already incurred in the reported window; "
+                        "a pause stops future spend and refunds nothing."
+                    ),
+                },
+                "fact_snapshot_sha256": digest(row),
+                "rule_sha256": policy_sha,
+                "observed_at": observed_at,
+                "mode": "PROPOSE_ONLY",
+            }
+        )
+    proposals.sort(key=lambda item: (-item["priority"], item["campaign"]["id"]))
+    report = {
+        "schema": "wmm.pre-spend.pause-proposals.v1",
+        "policy_sha256": policy_sha,
+        "observed_at": observed_at,
+        "proposals": proposals,
+        "left_alone": left,
+        "boundaries": [
+            "Proposals only; nothing is paused and no provider is called.",
+            "A converting campaign is never proposed for a spend pause.",
+            "Spend already incurred is not recovered by a pause.",
+        ],
+    }
+    return {**report, "sha256": digest(report)}
