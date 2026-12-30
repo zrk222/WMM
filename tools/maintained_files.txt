@@ -140,7 +140,6 @@ mission_control/play_connections.py
 mission_control/pre_registration.py
 mission_control/pre_spend.py
 mission_control/pre_spend_pause.py
-mission_control/pre_spend_http.py
 mission_control/pre_spend_surface.py
 mission_control/provider_health.py
 mission_control/provider_reports.py
