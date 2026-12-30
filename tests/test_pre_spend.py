@@ -217,6 +217,16 @@ class CardTest(unittest.TestCase):
         with self.assertRaises(Invalid):
             waste_card(self.result(), expiry="2027-01-03T09:00:00+00:00", destinations={"Other": "x"})
 
+    def test_no_card_when_nothing_is_flagged(self):
+        inv = built(row("decision app", 0))
+        scoring = score_terms(
+            ["decision app"], [{"term": "decision app", "score": 9, "reason": "matches the goal"}],
+            model="operating-agent", scored_at="2026-12-20T09:00:00+00:00",
+        )
+        result = candidates(inv, scoring, policy())
+        with self.assertRaises(Invalid):
+            waste_card(result, expiry="2027-01-03T09:00:00+00:00", destinations={"Brand Search": "x"})
+
     def test_editor_export_shape(self):
         card = waste_card(
             self.result(), expiry="2027-01-03T09:00:00+00:00", destinations={"Brand Search": "Brand Search negatives"}

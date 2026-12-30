@@ -336,6 +336,8 @@ def waste_card(result, *, expiry, destinations):
     if not isinstance(result, dict) or result.get("schema") != "wmm.pre-spend.candidates.v1":
         raise Invalid("Provide a saved candidate result")
     iso_time(expiry)
+    if not result["candidates"]:
+        raise Invalid("Nothing is flagged, so there is no card to approve")
     if not isinstance(destinations, dict) or not destinations:
         raise Invalid("Name the destination each campaign's negatives go to")
     for campaign in {item["campaign"] for item in result["candidates"]}:
