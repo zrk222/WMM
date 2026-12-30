@@ -99,9 +99,7 @@ def parse_export(text: str) -> list[dict]:
     return rows
 
 
-def inventory(
-    rows: list[dict], *, app_id: str, source: str, currency: str, minimum_window_days: int
-) -> dict:
+def inventory(rows: list[dict], *, app_id: str, source: str, currency: str, minimum_window_days: int) -> dict:
     """Bind exported rows to one app, source and currency as hash-carrying evidence."""
     if source not in SOURCES:
         raise Invalid("Use a supported paid query source")
@@ -541,8 +539,7 @@ def pause_proposals(rows: list[dict], policy: dict, *, observed_at: str) -> dict
                     "multiple_of_target": multiple,
                     "basis": "PROVIDER_REPORTED_SPEND_AND_DOWNLOADS",
                     "note": (
-                        "Spend already incurred in the reported window; "
-                        "a pause stops future spend and refunds nothing."
+                        "Spend already incurred in the reported window; a pause stops future spend and refunds nothing."
                     ),
                 },
                 "fact_snapshot_sha256": digest(row),

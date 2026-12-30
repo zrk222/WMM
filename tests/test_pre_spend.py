@@ -101,8 +101,10 @@ class InventoryTest(unittest.TestCase):
 class ScoringTest(unittest.TestCase):
     def test_records_reason_and_model(self) -> None:
         saved = score_terms(
-            ["decision app"], [{"term": "decision app", "score": 7, "reason": "matches the stored goal"}],
-            model="operating-agent", scored_at="2026-12-20T09:00:00+00:00",
+            ["decision app"],
+            [{"term": "decision app", "score": 7, "reason": "matches the stored goal"}],
+            model="operating-agent",
+            scored_at="2026-12-20T09:00:00+00:00",
         )
         assert saved["scores"][0]["score"] == 7
         assert saved["scores"][0]["model"] == "operating-agent"
@@ -110,30 +112,38 @@ class ScoringTest(unittest.TestCase):
     def test_refuses_score_without_reason(self) -> None:
         with self.assertRaises(Invalid):
             score_terms(
-                ["decision app"], [{"term": "decision app", "score": 7, "reason": " "}],
-                model="operating-agent", scored_at="2026-12-20T09:00:00+00:00",
+                ["decision app"],
+                [{"term": "decision app", "score": 7, "reason": " "}],
+                model="operating-agent",
+                scored_at="2026-12-20T09:00:00+00:00",
             )
 
     def test_refuses_score_out_of_range(self) -> None:
         with self.assertRaises(Invalid):
             score_terms(
-                ["decision app"], [{"term": "decision app", "score": 11, "reason": "x"}],
-                model="operating-agent", scored_at="2026-12-20T09:00:00+00:00",
+                ["decision app"],
+                [{"term": "decision app", "score": 11, "reason": "x"}],
+                model="operating-agent",
+                scored_at="2026-12-20T09:00:00+00:00",
             )
 
     def test_refuses_term_not_in_inventory(self) -> None:
         with self.assertRaises(Invalid):
             score_terms(
-                ["decision app"], [{"term": "something else", "score": 3, "reason": "x"}],
-                model="operating-agent", scored_at="2026-12-20T09:00:00+00:00",
+                ["decision app"],
+                [{"term": "something else", "score": 3, "reason": "x"}],
+                model="operating-agent",
+                scored_at="2026-12-20T09:00:00+00:00",
             )
 
 
 class CandidateTest(unittest.TestCase):
     def score(self, terms: list[str], value: int = 3) -> dict:
         return score_terms(
-            terms, [{"term": term, "score": value, "reason": "outside the buying criteria"} for term in terms],
-            model="operating-agent", scored_at="2026-12-20T09:00:00+00:00",
+            terms,
+            [{"term": term, "score": value, "reason": "outside the buying criteria"} for term in terms],
+            model="operating-agent",
+            scored_at="2026-12-20T09:00:00+00:00",
         )
 
     def test_flags_below_threshold(self) -> None:
@@ -197,8 +207,10 @@ class CardTest(unittest.TestCase):
     def result(self) -> dict:
         inv = built(row("journal app", 900))
         scoring = score_terms(
-            ["journal app"], [{"term": "journal app", "score": 2, "reason": "wrong persona"}],
-            model="operating-agent", scored_at="2026-12-20T09:00:00+00:00",
+            ["journal app"],
+            [{"term": "journal app", "score": 2, "reason": "wrong persona"}],
+            model="operating-agent",
+            scored_at="2026-12-20T09:00:00+00:00",
         )
         return candidates(inv, scoring, policy())
 
@@ -222,8 +234,10 @@ class CardTest(unittest.TestCase):
     def test_no_card_when_nothing_is_flagged(self) -> None:
         inv = built(row("decision app", 0))
         scoring = score_terms(
-            ["decision app"], [{"term": "decision app", "score": 9, "reason": "matches the goal"}],
-            model="operating-agent", scored_at="2026-12-20T09:00:00+00:00",
+            ["decision app"],
+            [{"term": "decision app", "score": 9, "reason": "matches the goal"}],
+            model="operating-agent",
+            scored_at="2026-12-20T09:00:00+00:00",
         )
         result = candidates(inv, scoring, policy())
         with self.assertRaises(Invalid):
