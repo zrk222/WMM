@@ -5,6 +5,7 @@ import json
 import time
 from urllib.parse import urlencode
 from urllib.request import Request, build_opener
+
 from .common import Invalid
 from .drive_auth import selected_files
 from .drive_media_contract import FIELDS, MAX_BYTES, metadata
@@ -23,7 +24,7 @@ def destination(file_id, media=False):
 
 def read_metadata(file_id, bearer):
     """Strict bounded JSON cannot silently replace duplicate provider identity fields."""
-    request = Request(
+    request = Request(  # noqa: S310 - fixed https Drive endpoint from destination(), never input
         destination(file_id),
         headers={"Authorization": "Bearer " + opaque(bearer, "Drive access token"), "Accept": "application/json"},
         method="GET",
@@ -40,7 +41,7 @@ def read_metadata(file_id, bearer):
 
 def download(selected, bearer, alive):
     """Read original bytes once; never follow redirects or attempt a provider write."""
-    request = Request(
+    request = Request(  # noqa: S310 - fixed https Drive endpoint from destination(), never input
         destination(selected["id"], True),
         headers={"Authorization": "Bearer " + opaque(bearer, "Drive access token"), "Accept-Encoding": "identity"},
         method="GET",
@@ -52,25 +53,27 @@ def download(selected, bearer, alive):
             if response.status != 200:
                 raise Invalid("Drive did not return the complete original")
             raw = read_chunks(response, selected["bytes"], deadline, alive)
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError):
         raise Invalid("Drive download stopped or failed; retry the selected original") from None
-    if hashlib.md5(raw).hexdigest() != selected["md5"]:
+    # Drive publishes an MD5 checksum per original; this compares transport integrity with that
+    # provider value and is not a security control, so the collision weakness does not apply.
+    if hashlib.md5(raw, usedforsecurity=False).hexdigest() != selected["md5"]:
         raise Invalid("Drive original checksum changed; select the current file again")
     alive()
     return raw
 
 
 def read_chunks(response, expected, deadline, alive):
-    """Guard between bounded reads; individual socket waits remain at most15seconds."""
+    """Guard between bounded reads; individual socket waits remain at most 15 seconds."""
     chunks = []
     count = 0
     while True:
         alive()
         if time.monotonic() >= deadline:
-            raise Invalid("Drive download exceeded its120-second read budget")
+            raise Invalid("Drive download exceeded its 120-second read budget")
         chunk = response.read1(min(65536, expected - count + 1))
         if time.monotonic() >= deadline:
-            raise Invalid("Drive download exceeded its120-second read budget")
+            raise Invalid("Drive download exceeded its 120-second read budget")
         if not chunk:
             break
         count += len(chunk)

@@ -1,8 +1,9 @@
 """Typed app-sales funnel inputs; supplied plans and counts never prove outcomes."""
 
 from copy import deepcopy
-from .common import Invalid, required, identifier, iso_time, safe_data
-from .pmf_contract import exact, count, hashed, one
+
+from .common import Invalid, identifier, iso_time, required, safe_data
+from .pmf_contract import count, exact, hashed, one
 
 STAGE_TYPES = {
     "VIDEO_VIEW",
@@ -124,8 +125,8 @@ def definition(value):
     )
     for key in ("release", "locale", "hook", "cta"):
         required(value[key], key, 1000)
-    from .ledger import currency, opaque
     from .aeo_transport import public_url
+    from .ledger import currency, opaque
 
     currency(value["currency"])
     opaque(value["cohort_id"], "cohort_id")
@@ -216,7 +217,7 @@ def agent_contract():
         outcome_fields=["audience", "pain", "research_refs", "milestone", "metric", "target", "due_at"],
         source_fields=["kind", "id", "version", "sha256"],
         source_kinds=["CREATIVE_BRIEF", "CUSTOMER_WORKFLOW"],
-        source_selection="Read workspace.read: briefs current id/version/hash; subscription_growth.customer_workflows.history id/hash uses immutable version1; ledger cohort identities.",
+        source_selection="Read workspace.read: briefs current id/version/hash; subscription_growth.customer_workflows.history id/hash uses immutable version 1; ledger cohort identities.",
         stage_fields=["id", "type", "label", "parents", "unit", "denominator_definition"],
         stage_types=sorted(STAGE_TYPES),
         stage_units=sorted(UNITS),
@@ -239,7 +240,7 @@ def agent_contract():
             "identity_scope",
         ],
         coverage=["OBSERVED", "PARTIAL", "UNKNOWN"],
-        unknown_count="UNKNOWN requires null; observed zero remains0.",
+        unknown_count="UNKNOWN requires null; observed zero remains 0.",
         bounds=dict(
             stages=32,
             creative_refs=20,

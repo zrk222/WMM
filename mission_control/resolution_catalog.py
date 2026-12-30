@@ -56,7 +56,7 @@ TOOL_COPY = {
         title="Reuse the current saved public-site observation",
         access="This app exact native observation; no network or credential access",
         artifact="The existing source-hashed observation and its public repair codes",
-        verifies="Observation integrity, app/target identity and24-hour freshness",
+        verifies="Observation integrity, app/target identity and 24-hour freshness",
         limits="Does not rerun the website check or verify native/authenticated journeys or business outcomes",
         fallback="Approve a fresh public inspection if the source changed or the saved observation expired",
     ),

@@ -1,5 +1,6 @@
 """Bounded portfolio exceptions over saved workspaces; no external execution."""
 
+import time
 from typing import Any
 
 from .common import Invalid, digest, iso_time, now
@@ -198,6 +199,9 @@ def operation_exceptions(store, app, user):
             rule_issue = rule_schedule_exception(db, app, principal, membership["version"])
             if rule_issue is not None:
                 cards.append(rule_issue)
+        stalled = _stalled_agent_run(db, app, principal)
+        if stalled is not None:
+            cards.append(stalled)
         try:
             return cards + _operation_rows(db, app, principal, tables) if "campaign_scopes" in tables else cards
         except Exception:  # noqa: BLE001 - preserve source-health card for unexpected failures
@@ -481,6 +485,40 @@ def _review_source_card(app, principal, role, identity):
     )
     card.pop("owner_principal", None)
     return card
+
+
+AGENT_LEASE_RENEWAL_SECONDS = 60
+
+
+def _stalled_agent_run(db, app, principal):
+    """Raise an owner card when an agent run stopped renewing its worker lease."""
+    row = db.execute(
+        "SELECT id,attempts,created,lease FROM jobs WHERE app_id=? AND action='agent_run' AND status='RUNNING' "
+        "ORDER BY created DESC,id DESC LIMIT 1",
+        (app["id"],),
+    ).fetchone()
+    if row is None:
+        return None
+    lease = row["lease"]
+    if not isinstance(lease, (int, float)) or isinstance(lease, bool):
+        return None
+    if lease + AGENT_LEASE_RENEWAL_SECONDS > time.time():
+        return None
+    return _card(
+        app,
+        principal,
+        "agent_run",
+        row["id"],
+        "BLOCKED",
+        "An agent run stopped reporting",
+        "Its worker lease expired, so WMM cannot confirm whether that request finished.",
+        "Approve a new agent request. Interrupted inference is not replayed because its allowance may already be "
+        "used; cancel this saved run if it still blocks new work.",
+        "agents",
+        {},
+        {"status": "RUNNING", "lease_expired": True, "created": row["created"], "attempts": row["attempts"]},
+        1,
+    )
 
 
 def _operation_rows(db, app, principal, tables):

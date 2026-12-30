@@ -1,9 +1,10 @@
 """Revalidate native public evidence without networking or protected-storage access."""
 
 import re
-from .common import Invalid, digest, now, iso_time
+
+from .aeo_workflows import currentness, decode, validate_data
+from .common import Invalid, digest, iso_time, now
 from .db import connection
-from .aeo_workflows import decode, validate_data, currentness
 
 FRESH_SECONDS = 86400
 
@@ -42,7 +43,7 @@ def public_artifact(store, app_id, identity, expected_hash, target):
         raise Invalid("Saved observation targets a different page; review the exact target")
     age = (iso_time(now()) - iso_time(data["observed_at"])).total_seconds()
     if not 0 <= age <= FRESH_SECONDS:
-        raise Invalid("Saved observation is over86400 seconds old; approve a fresh inspection")
+        raise Invalid("Saved observation is over 86400 seconds old; approve a fresh inspection")
     return row
 
 

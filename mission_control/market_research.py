@@ -16,6 +16,9 @@ MAX_EXCERPT, MAX_PHRASE, MAX_BYTES = 1000, 120, 65536
 METRIC_NAMES = ("search_volume", "rank", "difficulty")
 MAX_INTENT_CLUSTERS = 10
 EVIDENCE_ROLES = ("demand", "competitive_gap", "app_proof")
+SECTION_KINDS = ("charts", "pricing", "niche_grid", "alpha_feed", "arbitrage", "review_topics", "corpus")
+MAX_SECTION_ROWS = 30
+MAX_SECTION_TEXT = 300
 SOURCE_MAX_AGE = timedelta(days=90)
 
 
@@ -120,6 +123,8 @@ def validate_snapshot(value, context, as_of):
     fields = {"platform", "locale", "territory", "observed_at", "own_listing", "sources", "phrases", "competitors"}
     if isinstance(value, dict) and "intent_clusters" in value:
         fields.add("intent_clusters")
+    sections = [key for key in SECTION_KINDS if isinstance(value, dict) and key in value]
+    fields.update(sections)
     exact(value, fields)
     if value["platform"] not in ("iOS", "Android"):
         raise Invalid("Platform must be iOS or Android")
@@ -260,8 +265,10 @@ def validate_snapshot(value, context, as_of):
         value = dict(
             value, intent_clusters=_validate_intent_clusters(value["intent_clusters"], normalized_phrases, source_ids)
         )
+    normalized_sections = {key: _validate_section(key, value[key], source_ids) for key in sections}
     return dict(
         value,
+        **normalized_sections,
         observed_at=observed.isoformat(),
         sources=normalized_sources,
         phrases=normalized_phrases,
@@ -312,6 +319,355 @@ def _validate_intent_clusters(rows, phrases, source_ids):
         intents.add(key)
         assigned.update(refs)
     return result
+
+
+def _section_number(value: object, label: str, minimum: float | None = 0, maximum: float | None = None) -> int | float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise Invalid(label + " must be a finite number")
+    if minimum is not None and value < minimum:
+        raise Invalid(label + " must not be below %s" % minimum)
+    if maximum is not None and value > maximum:
+        raise Invalid(label + " must not exceed %s" % maximum)
+    return value
+
+
+def _section_text(value, label, limit=MAX_SECTION_TEXT, allow_none=True):
+    if value is None and allow_none:
+        return None
+    if not isinstance(value, str) or len(value) > limit:
+        raise Invalid(label + " must be bounded text")
+    return value
+
+
+def _section_refs(value, source_ids, label):
+    if (
+        not isinstance(value, list)
+        or not value
+        or len(value) > MAX_SOURCES
+        or len(set(value)) != len(value)
+        or any(not isinstance(ref, str) or ref not in source_ids for ref in value)
+    ):
+        raise Invalid(label + " must cite unique sources from this snapshot")
+    return value
+
+
+def _chart_row(row, label):
+    exact(row, {"rank", "app_id", "name", "price"})
+    return dict(
+        rank=int(_section_number(row["rank"], label + " rank", minimum=1)),
+        app_id=required(str(row["app_id"]), label + " app id", 20),
+        name=required(row["name"], label + " name", 120),
+        price=_section_number(row["price"], label + " price"),
+    )
+
+
+def _chart_move(row, label, fields):
+    exact(row, fields)
+    out: dict[str, object] = {
+        "app_id": required(str(row["app_id"]), label + " app id", 20),
+        "name": required(row["name"], label + " name", 120),
+    }
+    for key in ("rank_then", "rank_now", "delta"):
+        if key in fields:
+            value = row[key]
+            out[key] = None if value is None else _section_number(value, label + " " + key, minimum=None)
+    return out
+
+
+def _validate_charts(section, source_ids):
+    exact(section, {"category", "feed", "storefront", "snapshots", "movers", "source_ids"})
+    snapshots = []
+    for snap in _unique_rows(section["snapshots"], 4, "Chart snapshots"):
+        exact(snap, {"ts", "rows"})
+        snapshots.append(
+            dict(
+                ts=required(snap["ts"], "Chart snapshot time", 40),
+                rows=[_chart_row(row, "Chart row") for row in _unique_rows(snap["rows"], 60, "Chart rows")],
+            )
+        )
+    movers = section["movers"]
+    if movers is not None:
+        exact(movers, {"window_days", "from", "to", "movers", "entrants", "exits"})
+        movers = dict(
+            window_days=int(_section_number(movers["window_days"], "Mover window", minimum=1, maximum=365)),
+            **{
+                "from": required(movers["from"], "Mover window start", 40),
+                "to": required(movers["to"], "Mover window end", 40),
+            },
+            movers=[
+                _chart_move(row, "Chart mover", {"app_id", "name", "rank_then", "rank_now", "delta"})
+                for row in _unique_rows(movers["movers"], 25, "Chart movers")
+            ],
+            entrants=[
+                _chart_move(row, "Chart entrant", {"app_id", "name", "rank_now"})
+                for row in _unique_rows(movers["entrants"], 25, "Chart entrants")
+            ],
+            exits=[
+                _chart_move(row, "Chart exit", {"app_id", "name", "rank_then"})
+                for row in _unique_rows(movers["exits"], 25, "Chart exits")
+            ],
+        )
+    return dict(
+        category=required(section["category"], "Chart category", 8),
+        feed=required(section["feed"], "Chart feed", 40),
+        storefront=required(section["storefront"], "Chart storefront", 8),
+        snapshots=snapshots,
+        movers=movers,
+        source_ids=_section_refs(section["source_ids"], source_ids, "Chart sources"),
+        provenance="OPERATOR_SUPPLIED",
+    )
+
+
+def _validate_pricing(section, source_ids):
+    exact(section, {"ladders", "elasticity", "label", "source_ids"})
+    ladders = []
+    for row in _unique_rows(section["ladders"], 10, "Price ladders"):
+        exact(
+            row,
+            {
+                "app_id",
+                "n_skus",
+                "median",
+                "quartiles",
+                "spread",
+                "entry_price",
+                "top_price",
+                "strategy_label_heuristic",
+            },
+        )
+        ladders.append(
+            dict(
+                app_id=required(str(row["app_id"]), "Ladder app id", 20),
+                n_skus=int(_section_number(row["n_skus"], "Ladder SKU count")),
+                median=_section_number(row["median"], "Ladder median"),
+                quartiles=[
+                    _section_number(q, "Ladder quartile") for q in _unique_rows(row["quartiles"], 6, "Ladder quartiles")
+                ],
+                spread=_section_number(row["spread"], "Ladder spread"),
+                entry_price=_section_number(row["entry_price"], "Ladder entry price"),
+                top_price=_section_number(row["top_price"], "Ladder top price"),
+                strategy_label_heuristic=required(row["strategy_label_heuristic"], "Ladder strategy label", 40),
+            )
+        )
+    elasticity = section["elasticity"]
+    if elasticity is not None:
+        exact(elasticity, {"pearson_rank_vs_logratings", "beta", "n", "note"})
+        elasticity = dict(
+            pearson_rank_vs_logratings=_section_number(
+                elasticity["pearson_rank_vs_logratings"], "Elasticity correlation", minimum=-1, maximum=1
+            ),
+            beta=_section_number(elasticity["beta"], "Elasticity beta", minimum=None),
+            n=int(_section_number(elasticity["n"], "Elasticity sample")),
+            note=required(elasticity["note"], "Elasticity note", 500),
+        )
+    return dict(
+        ladders=ladders,
+        elasticity=elasticity,
+        label=required(section["label"], "Pricing model label", 500),
+        source_ids=_section_refs(section["source_ids"], source_ids, "Pricing sources"),
+        provenance="MODELED_UNCALIBRATED",
+    )
+
+
+def _validate_niche_grid(section, source_ids):
+    exact(section, {"storefront", "feed", "rows", "source_ids"})
+    rows = []
+    for row in _unique_rows(section["rows"], MAX_SECTION_ROWS, "Niche grid rows"):
+        exact(
+            row,
+            {
+                "category",
+                "name",
+                "status",
+                "concentration_index",
+                "churn_pct",
+                "entrants",
+                "exits",
+                "softness",
+                "label_heuristic",
+            },
+        )
+        status = row["status"]
+        if status not in ("ready", "warming"):
+            raise Invalid("Niche row status must be ready or warming")
+        rows.append(
+            dict(
+                category=required(row["category"], "Niche category", 8),
+                name=required(row["name"], "Niche name", 80),
+                status=status,
+                concentration_index=None
+                if row["concentration_index"] is None
+                else _section_number(row["concentration_index"], "Niche concentration"),
+                churn_pct=None
+                if row["churn_pct"] is None
+                else _section_number(row["churn_pct"], "Niche churn", maximum=100),
+                entrants=None if row["entrants"] is None else int(_section_number(row["entrants"], "Niche entrants")),
+                exits=None if row["exits"] is None else int(_section_number(row["exits"], "Niche exits")),
+                softness=None
+                if row["softness"] is None
+                else _section_number(row["softness"], "Niche softness", minimum=None),
+                label_heuristic=_section_text(row["label_heuristic"], "Niche heuristic label", 40),
+            )
+        )
+    return dict(
+        storefront=required(section["storefront"], "Niche storefront", 8),
+        feed=required(section["feed"], "Niche feed", 40),
+        rows=rows,
+        source_ids=_section_refs(section["source_ids"], source_ids, "Niche grid sources"),
+        provenance="HEURISTIC_UNVALIDATED",
+    )
+
+
+def _validate_alpha_feed(section, source_ids):
+    exact(section, {"source", "collected_at", "items", "source_ids"})
+    items = []
+    for row in _unique_rows(section["items"], 20, "Alpha feed items"):
+        exact(row, {"date", "views", "likes", "shares", "saves", "comments", "outlier", "hook_text", "sound", "link"})
+        link = row["link"]
+        items.append(
+            dict(
+                date=required(row["date"], "Alpha item date", 40),
+                views=_section_number(row["views"], "Alpha views"),
+                likes=_section_number(row["likes"], "Alpha likes"),
+                shares=_section_number(row["shares"], "Alpha shares"),
+                saves=_section_number(row["saves"], "Alpha saves"),
+                comments=_section_number(row["comments"], "Alpha comments"),
+                outlier=_section_number(row["outlier"], "Alpha outlier score"),
+                hook_text=_section_text(row["hook_text"], "Alpha hook", 200),
+                sound=_section_text(row["sound"], "Alpha sound", 120),
+                link=None if link in (None, "") else _url(link),
+            )
+        )
+    return dict(
+        source=required(section["source"], "Alpha source name", 120),
+        collected_at=required(section["collected_at"], "Alpha collection time", 40),
+        items=items,
+        source_ids=_section_refs(section["source_ids"], source_ids, "Alpha feed sources"),
+        provenance="THIRD_PARTY_DISCOVERY_INPUT",
+    )
+
+
+def _validate_arbitrage(section, source_ids):
+    exact(section, {"keyword_app", "storefront", "strikes", "source_ids"})
+    strikes = []
+    for row in _unique_rows(section["strikes"], 12, "Arbitrage strikes"):
+        exact(
+            row,
+            {
+                "kw",
+                "target_rank",
+                "app_id",
+                "name",
+                "lifetime_ratings",
+                "reviews_per_day",
+                "last_updated",
+                "stale_days",
+                "weakness_flags",
+                "you_rank",
+                "strike_score",
+            },
+        )
+        strikes.append(
+            dict(
+                kw=required(row["kw"], "Strike keyword", 120),
+                target_rank=int(_section_number(row["target_rank"], "Strike rank", minimum=1)),
+                app_id=required(str(row["app_id"]), "Strike app id", 20),
+                name=required(row["name"], "Strike name", 120),
+                lifetime_ratings=_section_number(row["lifetime_ratings"], "Strike ratings"),
+                reviews_per_day=_section_number(row["reviews_per_day"], "Strike velocity"),
+                last_updated=_section_text(row["last_updated"], "Strike update date", 10),
+                stale_days=_section_number(row["stale_days"], "Strike staleness"),
+                weakness_flags=int(_section_number(row["weakness_flags"], "Strike weakness flags", maximum=3)),
+                you_rank=None
+                if row["you_rank"] is None
+                else int(_section_number(row["you_rank"], "Own rank", minimum=1)),
+                strike_score=_section_number(row["strike_score"], "Strike score"),
+            )
+        )
+    return dict(
+        keyword_app=required(str(section["keyword_app"]), "Tracked app id", 20),
+        storefront=required(section["storefront"], "Strike storefront", 8),
+        strikes=strikes,
+        source_ids=_section_refs(section["source_ids"], source_ids, "Arbitrage sources"),
+        provenance="HEURISTIC_UNVALIDATED",
+    )
+
+
+def _topic_row(row, label):
+    exact(row, {"topic", "mentions", "avg_stars"})
+    return dict(
+        topic=required(row["topic"], label + " topic", 60),
+        mentions=int(_section_number(row["mentions"], label + " mentions", minimum=1)),
+        avg_stars=_section_number(row["avg_stars"], label + " stars", maximum=5),
+    )
+
+
+def _validate_review_topics(section, source_ids):
+    exact(section, {"app_id", "sample", "window", "loves", "gripes", "quick_wins", "source_ids"})
+    exact(section["window"], {"from", "to"})
+    return dict(
+        app_id=required(str(section["app_id"]), "Reviewed app id", 20),
+        sample=int(_section_number(section["sample"], "Review sample")),
+        window=dict(
+            **{
+                "from": required(section["window"]["from"], "Review window start", 40),
+                "to": required(section["window"]["to"], "Review window end", 40),
+            }
+        ),
+        loves=[_topic_row(row, "Loved") for row in _unique_rows(section["loves"], 12, "Loved topics")],
+        gripes=[_topic_row(row, "Gripe") for row in _unique_rows(section["gripes"], 12, "Gripe topics")],
+        quick_wins=[required(topic, "Quick win", 60) for topic in _unique_rows(section["quick_wins"], 5, "Quick wins")],
+        source_ids=_section_refs(section["source_ids"], source_ids, "Review topic sources"),
+        provenance="OPERATOR_SUPPLIED",
+    )
+
+
+def _validate_corpus(section, source_ids):
+    exact(section, {"source", "attribution", "totals", "last_run", "screens", "source_ids"})
+    exact(section["totals"], {"apps", "screens", "images"})
+    screens = []
+    for row in _unique_rows(section["screens"], 24, "Corpus screens"):
+        exact(row, {"screen_id", "app_name", "first_seen", "last_seen", "source_route"})
+        screens.append(
+            dict(
+                screen_id=required(row["screen_id"], "Corpus screen id", 80),
+                app_name=_section_text(row["app_name"], "Corpus app name", 120),
+                first_seen=_section_text(row["first_seen"], "Corpus first seen", 40),
+                last_seen=_section_text(row["last_seen"], "Corpus last seen", 40),
+                source_route=_section_text(row["source_route"], "Corpus route", 120),
+            )
+        )
+    return dict(
+        source=required(section["source"], "Corpus source name", 40),
+        attribution=required(section["attribution"], "Corpus attribution", 200),
+        totals={
+            key: int(_section_number(section["totals"][key], "Corpus " + key)) for key in ("apps", "screens", "images")
+        },
+        last_run=_section_text(section["last_run"], "Corpus last run", 40),
+        screens=screens,
+        source_ids=_section_refs(section["source_ids"], source_ids, "Corpus sources"),
+        provenance="THIRD_PARTY_REFERENCE",
+    )
+
+
+def _validate_section(kind, section, source_ids):
+    if not isinstance(section, dict):
+        raise Invalid("Saved feed sections must be objects")
+    if kind == "charts":
+        return _validate_charts(section, source_ids)
+    if kind == "pricing":
+        return _validate_pricing(section, source_ids)
+    if kind == "niche_grid":
+        return _validate_niche_grid(section, source_ids)
+    if kind == "alpha_feed":
+        return _validate_alpha_feed(section, source_ids)
+    if kind == "arbitrage":
+        return _validate_arbitrage(section, source_ids)
+    if kind == "review_topics":
+        return _validate_review_topics(section, source_ids)
+    if kind == "corpus":
+        return _validate_corpus(section, source_ids)
+    raise Invalid("Choose a supported research feed section")
 
 
 def _intent_opportunities(snapshot, as_of):

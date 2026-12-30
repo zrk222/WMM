@@ -119,6 +119,19 @@ class DependencyFreshnessTests(unittest.TestCase):
         self.assertFalse(freshness.prepare(self.root, metadata(version, digest))["changed"])
         self.assert_unchanged()
 
+    def test_two_part_release_tags_propose_and_compare_with_padded_patch(self) -> None:
+        """Upstream also publishes MAJOR.MINOR tags; a newer minor must propose and an older one must not."""
+        major, minor = (int(part) for part in CURRENT_VERSION.split(".")[:2])
+        newer, older = f"{major}.{minor + 1}", f"{major}.{minor}"
+        self.assertTrue(freshness.prepare(self.root, metadata(newer))["changed"])
+        self.assertEqual(freshness.load_pin(self.root), {"version": newer, "sha256": DIGEST})
+        settled = self.pin.read_bytes()
+        with self.assertRaisesRegex(ValueError, "Downgrades"):
+            freshness.prepare(self.root, metadata(older))
+        self.assertEqual(self.pin.read_bytes(), settled)
+        self.assertEqual(freshness.version_key("9.1"), freshness.version_key("9.1.0"))
+        self.assertLess(freshness.version_key("9.0.2"), freshness.version_key("9.1"))
+
     def test_unrelated_workflow_drift_rejects_without_changing_any_source(self):
         self.workflow.write_text(self.workflow.read_text().replace("timeout-minutes: 15", "timeout-minutes: 16", 1))
         mutated = self.workflow.read_bytes(), self.test.read_bytes(), self.pin.read_bytes()

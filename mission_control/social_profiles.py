@@ -2,10 +2,12 @@
 
 import time
 from dataclasses import dataclass
+from typing import cast
+
 from .common import Invalid
 from .social_auth import app_secret_proof, validated_scopes
-from .social_contract import account_id, display, reported_scopes, opaque
-from .social_transport import request, SocialError
+from .social_contract import account_id, display, opaque, reported_scopes
+from .social_transport import SocialError, request
 
 
 @dataclass(frozen=True)
@@ -156,7 +158,7 @@ def facebook_page(page):
 
 
 def page_rows(operation, access, proof, alive):
-    """Follow cursor values only, never a provider-supplied next URL; cap at500."""
+    """Follow cursor values only, never a provider-supplied next URL; cap at 500."""
     rows = []
     seen = set()
     fields = dict(proof)
@@ -208,5 +210,5 @@ def selected_page(secret, access, selected, alive=lambda: None):
     )
     if account_id(identity.get("id")) != selected:
         raise Invalid("Selected Facebook Page could not be verified")
-    public["name"] = display(identity.get("name"))
+    cast(dict[str, object], public)["name"] = display(identity.get("name"))
     return public, token

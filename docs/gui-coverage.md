@@ -37,7 +37,7 @@ live search-volume/rank collection and measured marketing outcomes are separate.
 
 The main application routes include goal overview, guided workflow, pipeline,
 evidence, results, connections, agent access, activity, research and weekly
-exceptions in [app.js](../mission_control/static/app.js). Use these entry points
+exceptions in [app.mjs](../mission_control/static/app.mjs). Use these entry points
 and their existing server controls rather than introduce another campaign engine
 or expose a generic raw-API console as the commercial GUI.
 

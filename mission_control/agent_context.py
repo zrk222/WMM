@@ -1,7 +1,8 @@
 """Bounded public campaign context; no network, credential or uploaded-file reads."""
 
+import time
 from collections.abc import Callable, Mapping
-from sqlite3 import Connection, Row
+from sqlite3 import Row
 from typing import cast
 
 from . import (
@@ -81,20 +82,58 @@ MAX_CHARS = 32768
 SCHEMA = "growth.agent-context.v1"
 
 
-def indexed(db: Connection, sql: str, app_id: str) -> list[dict[str, object]]:
+RECORDS_SQL = "SELECT * FROM records WHERE app_id=? AND kind!='review' ORDER BY updated DESC,id LIMIT ?"
+JOBS_SQL = (
+    "SELECT * FROM jobs WHERE app_id=? AND action='sync' "
+    "AND json_extract(data,'$.options.operation') IN ('release_inventory','subscription_catalog') "
+    "ORDER BY created DESC,id LIMIT ?"
+)
+
+
+# The worker renews an agent lease every 60 seconds; report only after a full renewal window is missed.
+LEASE_RENEWAL_SECONDS = 60
+
+STALE_RUN_SQL = (
+    "SELECT id,attempts,created,lease FROM jobs WHERE app_id=? AND action='agent_run' AND status='RUNNING' "
+    "ORDER BY created DESC,id DESC LIMIT 1"
+)
+
+
+def interrupted_run(store: Store, app_id: str) -> dict[str, object] | None:
+    """Report an agent run whose worker lease expired instead of leaving it silently RUNNING."""
+    with connection(store.path) as db:
+        row = db.execute(STALE_RUN_SQL, (app_id,)).fetchone()
+    if row is None:
+        return None
+    lease = row["lease"]
+    if not isinstance(lease, (int, float)) or isinstance(lease, bool):
+        return None
+    if lease + LEASE_RENEWAL_SECONDS > time.time():
+        return None
+    return dict(
+        status="BLOCKED",
+        job_id=row["id"],
+        attempts=row["attempts"],
+        created=row["created"],
+        reason="LEASE_EXPIRED",
+        next_action=(
+            "Approve a new agent request. Interrupted inference is not replayed because its allowance may already "
+            "be consumed; cancel this saved run if it still blocks new work."
+        ),
+    )
+
+
+def indexed(rows: list[Row]) -> list[dict[str, object]]:
     """Reject overflow instead of silently omitting a newer failed observation."""
-    rows = db.execute(sql, (app_id, LIMIT + 1)).fetchall()
     if len(rows) > LIMIT:
-        raise Invalid("Agent source index exceeds100 entries; narrow or archive evidence, then review again")
+        raise Invalid("Agent source index exceeds 100 entries; narrow or archive evidence, then review again")
     return [decode(row) for row in rows]
 
 
 def saved_sources(store: Store, app_id: str) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
     """Load this app only; review content is replaced with a critical-count signal."""
     with connection(store.path) as db:
-        records = indexed(
-            db, "SELECT * FROM records WHERE app_id=? AND kind!='review' ORDER BY updated DESC,id LIMIT ?", app_id
-        )
+        records = indexed(db.execute(RECORDS_SQL, (app_id, LIMIT + 1)).fetchall())
         reviews = cast(
             int,
             db.execute(
@@ -102,11 +141,7 @@ def saved_sources(store: Store, app_id: str) -> tuple[list[dict[str, object]], l
                 (app_id,),
             ).fetchone()[0],
         )
-        jobs = indexed(
-            db,
-            "SELECT * FROM jobs WHERE app_id=? AND action='sync' AND json_extract(data,'$.options.operation') IN ('release_inventory','subscription_catalog') ORDER BY created DESC,id LIMIT ?",
-            app_id,
-        )
+        jobs = indexed(db.execute(JOBS_SQL, (app_id, LIMIT + 1)).fetchall())
     if reviews:
         records.append(
             dict(
@@ -202,6 +237,9 @@ def snapshot(store: Store, app_id: str) -> dict[str, object]:
     ]
     sources += [source("ledger_state", "LOCAL_IMPORTED_LEDGER_DERIVATION", economics)]
     sources += [source("action_feedback", "TYPED_LOCAL_ACTION_OUTCOMES", feedback(store, app))]
+    interrupted = interrupted_run(store, app_id)
+    if interrupted is not None:
+        sources.append(source("interrupted_agent_run", "LOCAL_JOB_LEDGER_DERIVATION", interrupted))
     sources += [source("creative_taste", "PRODUCT_ADVISORY_GUIDANCE", creative_taste())]
     value: dict[str, object] = dict(
         schema=SCHEMA,
@@ -217,12 +255,13 @@ def snapshot(store: Store, app_id: str) -> dict[str, object]:
         external_execution="NOT_RUN",
     )
     # Bind all selected evidence versions without transmitting their contents.
-    value["evidence_fingerprint"] = digest(
-        dict(
-            records=[(r["id"], r.get("version"), r.get("hash")) for r in records],
-            jobs=[(j["id"], j["status"], digest(j.get("result"))) for j in jobs],
-        )
+    bound: dict[str, object] = dict(
+        records=[(r["id"], r.get("version"), r.get("hash")) for r in records],
+        jobs=[(j["id"], j["status"], digest(j.get("result"))) for j in jobs],
     )
+    if interrupted is not None:
+        bound["interrupted_agent_run"] = (interrupted["job_id"], interrupted["attempts"])
+    value["evidence_fingerprint"] = digest(bound)
     if len(canonical(value)) > MAX_CHARS:
-        raise Invalid("Agent context exceeds32768 characters; shorten public app facts and review again")
+        raise Invalid("Agent context exceeds 32768 characters; shorten public app facts and review again")
     return value

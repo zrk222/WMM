@@ -13,11 +13,11 @@ def derive(store, app):
         count = db.execute("SELECT count(*) FROM growth_cohorts WHERE app_id=?", (app["id"],)).fetchone()[0]
     if count > LIMIT:
         raise Invalid(
-            "Agent ledger index exceeds100 cohorts; narrow or archive cohort scope before reviewing a new proposal"
+            "Agent ledger index exceeds 100 cohorts; narrow or archive cohort scope before reviewing a new proposal"
         )
     reports = Ledger(store.path).reports(app["id"])
     if len(reports) > LIMIT:
-        raise Invalid("Agent ledger index changed beyond100 cohorts; review a narrower scope")
+        raise Invalid("Agent ledger index changed beyond 100 cohorts; review a narrower scope")
     selected = [r for r in reports if r["cohort"]["release"] == app["data"].get("release")]
     rows = sorted(
         (dict(state=r["status"], source_sha256=r["source_hash"]) for r in selected), key=lambda r: r["source_sha256"]

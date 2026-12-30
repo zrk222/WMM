@@ -145,14 +145,14 @@
       data.imports.items
         .map(
           (j) =>
-            `<article class="next-step"><div><h3>${esc(j.status)} / ${esc(j.selection?.file_id)}</h3><p>${esc(j.activity || 'Waiting for retained worker events.')} / elapsed ${esc(j.elapsed_seconds ?? 'unknown')} seconds / attempts ${esc(j.attempts)}</p><ol>${(j.events || []).map((e) => `<li>${esc(e.observed_at)} â€” ${esc(e.message)}</li>`).join('')}</ol>${['QUEUED', 'RUNNING'].includes(j.status) ? button('Cancel this import', 'cancel-job', `data-id="${esc(j.id)}" data-drive-write`) : ''}${j.result?.media_id ? '<p>Original saved. Open the video library to inspect it and review reuse permission.</p>' : ''}${j.result?.error ? `<p role="status">${esc(j.result.error)}</p>` : ''}</div></article>`,
+            `<article class="next-step"><div><h3>${esc(j.status)} / ${esc(j.selection?.file_id)}</h3><p>${esc(j.activity || 'Waiting for retained worker events.')} / elapsed ${esc(j.elapsed_seconds ?? 'unknown')} seconds / attempts ${esc(j.attempts)}</p><ol>${(j.events || []).map((e) => `<li>${esc(e.observed_at)} — ${esc(e.message)}</li>`).join('')}</ol>${['QUEUED', 'RUNNING'].includes(j.status) ? button('Cancel this import', 'cancel-job', `data-id="${esc(j.id)}" data-drive-write`) : ''}${j.result?.media_id ? '<p>Original saved. Open the video library to inspect it and review reuse permission.</p>' : ''}${j.result?.error ? `<p role="status">${esc(j.result.error)}</p>` : ''}</div></article>`,
         )
         .join('') || '<p>No imports queued. Select authorized files below to begin.</p>'
     );
   }
   function setup(t, data) {
     const c = data.connection;
-    return `<details><summary>Connect or choose a new Google file selection</summary><form id="drive-setup-form"><p>Use your Google Desktop OAuth client JSON. WMM protects its fields in this workstationâ€™s native credential store. After preparation, open the official Google link in your default browser; verify the account there before saving access.</p><label class="field" for="drive-client">Google Desktop client JSON file<input id="drive-client" type="file" accept=".json,application/json" required></label><label class="check-row"><input name="confirm_scope" type="checkbox" required> I approve selected-file access. Google permits file changes; WMM uses reads only.</label><button class="button" data-drive-write type="submit">Prepare Google file selection</button></form></details>`;
+    return `<details><summary>Connect or choose a new Google file selection</summary><form id="drive-setup-form"><p>Use your Google Desktop OAuth client JSON. WMM protects its fields in this workstation’s native credential store. After preparation, open the official Google link in your default browser; verify the account there before saving access.</p><label class="field" for="drive-client">Google Desktop client JSON file<input id="drive-client" type="file" accept=".json,application/json" required></label><label class="check-row"><input name="confirm_scope" type="checkbox" required> I approve selected-file access. Google permits file changes; WMM uses reads only.</label><button class="button" data-drive-write type="submit">Prepare Google file selection</button></form></details>`;
   }
   function render(t, data) {
     const d = t.d,
@@ -194,9 +194,9 @@
     const t = show(
       d,
       'Your selected Drive clips',
-      '<p>Reading the saved account, consent attempts and private import jobsâ€¦</p>',
+      '<p>Reading the saved account, consent attempts and private import jobs…</p>',
     );
-    busy(t, true, 'Reading saved Drive progressâ€¦');
+    busy(t, true, 'Reading saved Drive progress…');
     try {
       const data = snapshot(await request(t, ''));
       if (current(t)) render(t, data);
@@ -284,7 +284,7 @@
         }
         return;
       }
-      busy(t, true, 'Checking the current Drive operationâ€¦');
+      busy(t, true, 'Checking the current Drive operation…');
       if (name === 'review') return await review(t, node.dataset.id);
       const paths = {
         cleanup: '/cleanup',
@@ -303,7 +303,7 @@
   async function submit(form, d) {
     const t = active;
     if (!t || !current(t) || t.pending || !owner(d)) return;
-    busy(t, true, 'Checking your selected Drive actionâ€¦');
+    busy(t, true, 'Checking your selected Drive action…');
     try {
       const values = new d.FormData(form);
       if (form.id === 'drive-setup-form') {

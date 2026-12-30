@@ -2,13 +2,15 @@
 
 import hashlib
 import json
-from pathlib import Path
 import time
-from .common import Invalid
-from .media_native import capability, invoke
+from pathlib import Path
+from typing import cast
+
 from .agent_process import capture
-from .managed_media_validation import media_metadata, MAX_DURATION_SECONDS
-from .video_edit_contract import definition, timing, output_frames, PROFILES, FPS, MAX_FRAMES, clip, source_key
+from .common import Invalid
+from .managed_media_validation import MAX_DURATION_SECONDS, media_metadata
+from .media_native import capability, invoke
+from .video_edit_contract import FPS, MAX_FRAMES, PROFILES, clip, definition, output_frames, source_key, timing
 
 MAX_BYTES = 67108864
 RENDER_SECONDS = 180
@@ -62,7 +64,7 @@ def clip_filters(item, output):
 
 def edit_metadata(path, tools=None, *, max_duration=MAX_DURATION_SECONDS):
     """Read bounded native stream metadata, retaining the strict imported-stream inventory."""
-    tools = tools or capability()["tools"]
+    tools = tools or cast(dict[str, str], capability()["tools"])
     argv = [
         tools["ffprobe"],
         "-v",
@@ -78,7 +80,7 @@ def edit_metadata(path, tools=None, *, max_duration=MAX_DURATION_SECONDS):
     result = capture(argv, alive=lambda: None, timeout=15, folder=Path(path).parent)
     if result["code"] != 0:
         raise Invalid("Edited media could not be inspected")
-    parsed = json.loads(result["stdout"])
+    parsed = json.loads(cast(str, result["stdout"]))
     metadata = media_metadata(parsed, max_duration=max_duration)
     video = next(row for row in parsed["streams"] if row["codec_type"] == "video")
     return dict(metadata, pixel_format=video.get("pix_fmt"), frame_rate=video["avg_frame_rate"])
@@ -91,7 +93,7 @@ def validate(path, value, tools=None):
     if not 0 < size <= MAX_BYTES:
         raise Invalid("Edited video exceeds the supported artifact size")
     metadata = edit_metadata(path, tools, max_duration=MAX_FRAMES / FPS)
-    if (metadata["width"], metadata["height"]) != PROFILES[value["output"]]:
+    if (metadata["width"], metadata["height"]) != PROFILES[cast(str, value["output"])]:
         raise Invalid("Edited video dimensions do not match the project")
     expected_audio = any(c.get("audio", "MUTE") == "RETAIN" for c in value["clips"])
     if (metadata["codec"], metadata["pixel_format"], metadata["frame_rate"], metadata["audio"]) != (
@@ -101,7 +103,8 @@ def validate(path, value, tools=None):
         expected_audio,
     ):
         raise Invalid("Edited video encoding does not match the project profile")
-    if abs(metadata["duration_seconds"] - timing(value)["total_frames"] / FPS) > 1 / FPS:
+    total_frames = cast(int, timing(value)["total_frames"])
+    if abs(cast(float, metadata["duration_seconds"]) - total_frames / FPS) > 1 / FPS:
         raise Invalid("Edited video timing does not match the project")
     return dict(bytes=size, sha256=hashlib.sha256(path.read_bytes()).hexdigest(), metadata=metadata)
 
@@ -183,7 +186,7 @@ def segment_argv(native, item, output, source, index, with_audio):
 
 
 def concat_argv(native, with_audio):
-    """Cancel concat AAC priming (1024 samples at48kHz), preserving strict60s bounds."""
+    """Cancel concat AAC priming (1024 samples at 48kHz), preserving strict 60s bounds."""
     if type(with_audio) is not bool:
         raise Invalid("Use an explicit edited-video audio profile")
     correction = ["-output_ts_offset", numeric(-1024 / 48000), "-avoid_negative_ts", "disabled"] if with_audio else []
