@@ -5,7 +5,7 @@ import json
 import tempfile
 import time
 import unittest
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -421,7 +421,9 @@ class ScheduleTests(unittest.TestCase):
                     restored_limits(dict(exported[0], **invalid))
 
     def test_actual_background_runner_completes_due_job(self):
-        self.save(stamp="2026-10-01T00:00:00+00:00")
+        # A fixed stamp ages into the schedule's own 90-day expiry; derive a due,
+        # unexpired schedule from the real clock so the test cannot rot.
+        self.save(stamp=(datetime.now(timezone.utc) - timedelta(days=2)).isoformat())
         runner = Runner(self.store)
         runner.start()
         try:
