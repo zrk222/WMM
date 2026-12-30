@@ -109,6 +109,24 @@
     'Choose a date, review the remaining allowance and earlier stopping points, then confirm the extension.',
   );
   define(
+    'pre-spend-inventory-form',
+    'Bring in what your paid searches actually cost.',
+    "WMM parses the export as text and saves it as this app's inventory with its currency, window and fingerprint. Unreadable money is rejected rather than counted as zero.",
+    'Save the export, then score its terms before anything is proposed.',
+  );
+  define(
+    'pre-spend-score-form',
+    'Record why each paid search term does or does not fit your app.',
+    'Each term keeps its score, reason and model, bound to the exact saved inventory so an exclusion can be defended weeks later.',
+    'Save the scores, then build the waste card from both fingerprints.',
+  );
+  define(
+    'pre-spend-card-form',
+    'Turn the flagged terms into one card you can approve.',
+    'WMM names the terms, the destination each campaign sends them to, what they already cost and when the card expires. Nothing is paused, called or spent.',
+    'Build the card, review it, then apply the downloaded sheet yourself in Google Ads Editor.',
+  );
+  define(
     'packaging-variant-form',
     'Turn one app outcome into a clear title and opening.',
     'WMM saves a creative revision with the source ideas and app proof you select.',

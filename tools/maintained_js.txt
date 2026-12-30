@@ -70,6 +70,7 @@ mission_control/static/page-reporting.js
 mission_control/static/play-callback.js
 mission_control/static/pmf-research.mjs
 mission_control/static/pmf-workflow.mjs
+mission_control/static/pre-spend-guard.mjs
 mission_control/static/production-feasibility.mjs
 mission_control/static/provider-actions.mjs
 mission_control/static/public-store-readback.mjs
@@ -114,6 +115,7 @@ tests/openseo_evidence_ui.test.cjs
 tests/operation_feedback.test.cjs
 tests/organic_research_ui.test.cjs
 tests/page_reporting.test.cjs
+tests/pre_spend_ui.test.mjs
 tests/process_status_ui.test.cjs
 tests/publication_ui.test.cjs
 tests/social_access_ui.test.cjs

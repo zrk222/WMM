@@ -366,6 +366,7 @@ class Handler(BaseHTTPRequestHandler):
             "/app-install.mjs",
             "/app-campaign.mjs",
             "/automation-proposal-inbox.mjs",
+            "/pre-spend-guard.mjs",
             "/app-results.mjs",
             "/app-connections.mjs",
             "/app-research.mjs",
@@ -391,8 +392,6 @@ class Handler(BaseHTTPRequestHandler):
             "/outcome-learning.mjs": "outcome-learning.mjs",
             "/signed-payments.mjs": "signed-payments.mjs",
         }
-        if path not in files:
-            raise KeyError(path)
         file = STATIC / files[path]
         content_type = (
             "text/javascript" if file.suffix in (".js", ".mjs") else cast(str, mimetypes.guess_type(file.name)[0])

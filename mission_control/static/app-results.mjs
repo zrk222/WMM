@@ -28,6 +28,7 @@ import { attributionPanel } from './attribution.mjs';
 import { briefForm } from './app-production.mjs';
 import { download, field, modal, money, percent } from './app-ui.mjs';
 import { guidedEvidenceStates } from './guided-workflow.mjs';
+import { preSpendPanel } from './pre-spend-guard.mjs';
 import { insightsInspect, insightsPanel, insightsSetup } from './insights.mjs';
 import { installAttributionPanel } from './app-install.mjs';
 import { openRender, renderForm } from './creative-rendering.mjs';
@@ -98,6 +99,7 @@ function resultsView() {
     creativeLearningPanel() +
     analyticsOverviewPanel() +
     automationRulesPanel() +
+    preSpendPanel({}, { esc }) +
     WMMFunnels.panel() +
     installAttributionPanel() +
     WMMGrowthReview.panel(state, WMMPageReports.statusBadge) +
