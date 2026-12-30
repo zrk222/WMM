@@ -18,7 +18,12 @@ HEADER = "term,campaign,ad_group,window_start,window_end,impressions,clicks,spen
 
 
 def row(
-    term: str, spend: int, conversions: int = 0, days: int = 14, campaign: str = "Brand Search", ad_group: str = "Core"
+    term: str,
+    spend: int | str,
+    conversions: int = 0,
+    days: int = 14,
+    campaign: str = "Brand Search",
+    ad_group: str = "Core",
 ) -> str:
     end = "2026-12-20T00:00:00+00:00"
     start = "2026-12-06T00:00:00+00:00" if days == 14 else "2026-12-18T00:00:00+00:00"
@@ -38,13 +43,13 @@ def policy(**overrides: object) -> dict:
     return value
 
 
-def built(text: str, **kwargs: object) -> dict:
+def built(text: str, *, minimum_window_days: int = 7) -> dict:
     return inventory(
         parse_export(HEADER + text),
         app_id="sudhi",
         source="GOOGLE_ADS_SEARCH_TERMS",
         currency="USD",
-        minimum_window_days=kwargs.get("minimum_window_days", 7),
+        minimum_window_days=minimum_window_days,
     )
 
 
