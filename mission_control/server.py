@@ -550,6 +550,10 @@ class Handler(BaseHTTPRequestHandler):
             from .automation_http import get
 
             return get(self, app_id, parts[4:])
+        if parts[3:4] == ["pre-spend"]:
+            from .pre_spend_http import get
+
+            return get(self, app_id, parts[4:])
         if parts[3:] == ["jobs"]:
             if urlparse(self.path).query:
                 raise Invalid("Use the exact app job history address")
@@ -1072,6 +1076,7 @@ class Handler(BaseHTTPRequestHandler):
             "attribution": self.post_attribution,
             "install-attribution": self.post_install_import,
             "automation": self.post_automation,
+            "pre-spend": self.post_pre_spend,
             "cloud-connection": self.post_cloud_connection,
             "connections": self.post_connection,
             "experiments": self.post_experiment,
@@ -1192,6 +1197,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def post_automation(self, parts: list[str], data: JsonObject) -> object:
         from .automation_http import post
+
+        return post(self, parts, data)
+
+    def post_pre_spend(self, parts: list[str], data: JsonObject) -> object:
+        from .pre_spend_http import post
 
         return post(self, parts, data)
 
