@@ -102,21 +102,20 @@ export function preSpendPanel(saved, { esc }) {
     ${preSpendSavedMarkup(saved, { esc })}
     <details><summary>1. Save the export</summary>
       <form id="pre-spend-inventory-form" class="form-grid">
-        <label class="field">Exported rows<textarea name="export_text" rows="6" required aria-describedby="pre-spend-export-help"></textarea></label>
-        <p id="pre-spend-export-help">Paste the search-terms export as text. Unreadable money is rejected, never counted as zero.</p>
+        <label class="field full">Exported rows<textarea name="export_text" rows="6" required aria-describedby="pre-spend-export-help"></textarea><small id="pre-spend-export-help">Paste the search-terms export as text. Unreadable money is rejected, never counted as zero.</small></label>
         <label class="field">Source<select name="source">${SOURCES.map((item) => `<option value="${esc(item)}">${esc(item.replaceAll('_', ' ').toLowerCase())}</option>`).join('')}</select></label>
         <label class="field">Currency<input name="currency" value="USD" maxlength="3" required></label>
         <label class="field">Minimum window days<input name="minimum_window_days" type="number" min="1" max="90" value="7" required></label>
-        <button class="button" type="submit">Save this inventory</button>
+        <div class="field full"><button class="button" type="submit">Save this inventory</button></div>
       </form>
     </details>
     <details><summary>2. Save the intent scores</summary>
       <form id="pre-spend-score-form" class="form-grid">
         <label class="field">Inventory<select name="inventory_sha256">${inventories}</select></label>
-        <label class="field">Scores<textarea name="scores_text" rows="6" required placeholder='[{"term":"journal app","score":3,"reason":"Generic research intent"}]'></textarea></label>
+        <label class="field full">Scores<textarea name="scores_text" rows="6" required aria-describedby="pre-spend-score-help" placeholder='[{"term":"journal app","score":3,"reason":"Generic research intent"}]'></textarea><small id="pre-spend-score-help">One score per term, each with its reason, so a negative can be defended weeks later.</small></label>
         <label class="field">Model<input name="model" maxlength="120" required></label>
         <label class="field">Scored at<input name="scored_at" type="datetime-local" required></label>
-        <button class="button" type="submit">Save these scores</button>
+        <div class="field full"><button class="button" type="submit">Save these scores</button></div>
       </form>
     </details>
     <details><summary>3. Build the waste card</summary>
@@ -128,9 +127,9 @@ export function preSpendPanel(saved, { esc }) {
         <label class="field">Stop patterns<input name="stop_patterns" placeholder="free, crack, torrent"></label>
         <label class="field">Minimum window days<input name="minimum_window_days" type="number" min="1" max="90" value="7" required></label>
         <label class="field">Minimum spend (minor units)<input name="minimum_spend_minor" type="number" min="0" value="0" required></label>
-        <label class="field">Campaign destinations<textarea name="destinations" rows="3" required placeholder="Brand Search=Negatives - Brand"></textarea></label>
+        <label class="field full">Campaign destinations<textarea name="destinations" rows="3" required aria-describedby="pre-spend-destination-help" placeholder="Brand Search=Negatives - Brand"></textarea><small id="pre-spend-destination-help">One line per campaign: campaign name, then the negative list it sends to, separated by an equals sign.</small></label>
         <label class="field">Card expiry<input name="expiry" type="date" required></label>
-        <button class="button" type="submit">Build the card</button>
+        <div class="field full"><button class="button" type="submit">Build the card</button></div>
       </form>
     </details>
     <div id="pre-spend-result" role="status" aria-live="polite"></div>
