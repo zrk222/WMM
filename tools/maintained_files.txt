@@ -139,6 +139,7 @@ mission_control/personal_agent_profiles.py
 mission_control/play_connections.py
 mission_control/pre_registration.py
 mission_control/pre_spend.py
+mission_control/pre_spend_http.py
 mission_control/pre_spend_pause.py
 mission_control/pre_spend_surface.py
 mission_control/provider_health.py
@@ -312,6 +313,7 @@ tests/test_parser_properties.py
 tests/test_platform_receipts.py
 tests/test_pre_registration.py
 tests/test_pre_spend.py
+tests/test_pre_spend_http.py
 tests/test_pre_spend_pause.py
 tests/test_pre_spend_surface.py
 tests/test_private_report_job_boundary.py
