@@ -12,7 +12,7 @@ REQUEST = "a" * 64
 
 
 def proposal(**overrides: object) -> dict:
-    value = {
+    value: dict[str, object] = {
         "id": "b" * 64,
         "rule_id": "pause.two_x_target",
         "priority": 900,
@@ -38,7 +38,7 @@ def proposal(**overrides: object) -> dict:
 
 
 def record(**overrides: object) -> dict:
-    values = {
+    values: dict[str, object] = {
         "owner": "synthetic-owner",
         "approved_at": "2026-12-30T09:00:00+00:00",
         "expires_at": "2027-01-06T09:00:00+00:00",
