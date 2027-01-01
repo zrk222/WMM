@@ -271,19 +271,21 @@ def cleanup(runtime, folder, key, unfinished):
     )
 
 
-def silent_video(path: object, alive: Any = lambda: None) -> None:
+def silent_video(path: str | Path, alive: Any = lambda: None) -> None:
     """Publish only silent video: a Hypit result can carry an audio track the profile excludes."""
     target = Path(path)
     if not target.is_file():
         raise Invalid("Hypit produced no video to inspect")
-    tools = capability()["tools"]
-    if not tools.get("ffmpeg"):
+    native = capability()
+    tools = native.get("tools")
+    ffmpeg = tools.get("ffmpeg") if isinstance(tools, dict) else None
+    if not isinstance(ffmpeg, str):
         raise Invalid("FFmpeg is required to confirm a silent video")
     staged = target.with_name("video.silent.mp4")
     try:
         result = capture(
             [
-                tools["ffmpeg"],
+                ffmpeg,
                 "-hide_banner",
                 "-loglevel",
                 "error",

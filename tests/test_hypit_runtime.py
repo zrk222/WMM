@@ -454,12 +454,12 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(calls, ["cancel", "runtime"])
         self.assertEqual(result["worker"], "UNCONFIRMED")
         self.assertEqual(result["cancellation"], "REQUESTED")
-        self.assertIn("shutdown", result["warning"])
+        self.assertIn("shutdown", result["warning"] or "")
         with patch("mission_control.hypit_runtime.invoke", return_value=dict(worker="running")):
             result = cleanup({}, Path("."), None, False)
         self.assertEqual(result["worker"], "UNCONFIRMED")
         self.assertEqual(result["cancellation"], "NOT_NEEDED")
-        self.assertIn("shutdown", result["warning"])
+        self.assertIn("shutdown", result["warning"] or "")
 
     def test_lost_submission_receipt_recovers_exact_private_build_without_resubmitting(self):
         replies = [Invalid("Synthetic lost response"), dict(builds=[dict(id=KEY)]), dict(builds=[])]

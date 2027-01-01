@@ -5,12 +5,13 @@ import hashlib
 import json
 import re
 import unittest
+from typing import Any
 
 from mission_control.common import Invalid
 from mission_control.hypit_authoring import project, scene_contract, xml_character
 
 
-def scene():
+def scene() -> dict[str, Any]:
     return dict(
         title="Synthetic authoring fixture",
         shape="PORTRAIT",
