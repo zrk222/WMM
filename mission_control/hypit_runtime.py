@@ -2,8 +2,10 @@
 
 import hashlib
 import json
+import os
 import re
 import shutil
+import subprocess
 import time
 from pathlib import Path
 from typing import Any
@@ -263,6 +265,32 @@ def cleanup(runtime, folder, key, unfinished):
     return dict(worker="STOPPED", cancellation="REQUESTED" if key and unfinished else "NOT_NEEDED")
 
 
+def silent_video(path, alive=lambda: None):
+    """Publish only silent video: a Hypit result can carry an audio track the profile excludes."""
+    path = Path(path)
+    if not path.is_file():
+        raise Invalid("Hypit produced no video to inspect")
+    tools = capability()["tools"]
+    if not tools.get("ffmpeg"):
+        raise Invalid("FFmpeg is required to confirm a silent video")
+    staged = path.with_name("video.silent.mp4")
+    flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+    try:
+        result = subprocess.run(
+            [
+                tools["ffmpeg"], "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                "-i", str(path), "-map", "0:v:0", "-c", "copy", "-an", str(staged),
+            ],
+            stdin=subprocess.DEVNULL, capture_output=True, timeout=60, creationflags=flags,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise Invalid("Could not confirm a silent video") from exc
+    if result.returncode or not staged.is_file() or not 0 < staged.stat().st_size <= MAX_BYTES:
+        raise Invalid("Could not confirm a silent video")
+    staged.replace(path)
+    alive()
+
+
 def render(
     folder,
     scene,
@@ -306,6 +334,7 @@ def render(
         observe(runtime, folder, key, alive)
         complete = True
         invoke(runtime, folder, ["get", key, "--output", "final.video", "--to", "video.mp4"], alive)
+        silent_video(folder / "video.mp4", alive)
         alive()
         if download_qr is not None:
             stamp_download_qr(folder, SHAPES[scene["shape"]], download_qr, alive)

@@ -157,7 +157,7 @@ def composition(value, qr_insets: tuple[int, int] = (0, 0)):
         windows.append(f'<time:Window id="{name}" from="{start}s" for="{item["seconds"]}s"/>')
         text_frame = "caption" if "media" in item else "body"
         tracks.append(
-            f'<typo:Flow id="{name}" timeline={{clock.timeline}} within={{{text_frame}}} style={{body-style}} z="20" align="center" block-align="center" during={{clock.{name}}}>{escape(item["text"])}</typo:Flow>'
+            f'<typo:Flow id="{name}" timeline={{clock.timeline}} within={{{text_frame}}} style={{body-style}} z="20" align="center" block-align="center" during={{clock.{name}}}>{escape(" ".join(item["text"].split()))}</typo:Flow>'
         )
         layers.append(f"<film:Track source={{{name}.visual}}/>")
         if "media" in item:
