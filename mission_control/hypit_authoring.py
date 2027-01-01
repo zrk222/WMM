@@ -134,7 +134,7 @@ MAX_LINES = 4
 LINE_CHARS = 22
 
 
-def wrap_lines(text):
+def wrap_lines(text: str) -> list[str]:
     """Break copy into at most MAX_LINES short lines so the compiler never splits a word."""
     words = text.split()
     lines, current = [], ""
@@ -173,19 +173,19 @@ def composition(value, qr_insets: tuple[int, int] = (0, 0)):
         if has_footage
         else ""
     )
-    line_step = 4 if has_footage else 25
-    line_scope = "caption" if has_footage else "body"
     line_frames = "".join(
-        f'<space:Frame id="line{i}" within={{{line_scope}}} left="0%" top="{i * line_step}%" right="100%" bottom="{(i + 1) * line_step}%"/>\n'
+        f'<space:Frame id="{scope}{i}" within={{{frame}}} left="0%" top="{i * step}%" right="100%" bottom="{(i + 1) * step}%"/>\n'
+        for scope, frame, step in ((("body", "body", 25), ("cap", "caption", 4)) if has_footage else (("body", "body", 25),))
         for i in range(MAX_LINES)
     )
     start = 0
     for index, item in enumerate(value["scenes"]):
         name = "scene" + str(index)
         windows.append(f'<time:Window id="{name}" from="{start}s" for="{item["seconds"]}s"/>')
+        scope = "cap" if "media" in item else "body"
         for line_index, line in enumerate(wrap_lines(" ".join(item["text"].split()))):
             tracks.append(
-                f'<typo:Flow id="{name}l{line_index}" timeline={{clock.timeline}} within={{line{line_index}}} style={{body-style}} z="20" align="center" block-align="center" during={{clock.{name}}}>{escape(line)}</typo:Flow>'
+                f'<typo:Flow id="{name}l{line_index}" timeline={{clock.timeline}} within={{{scope}{line_index}}} style={{body-style}} z="20" align="center" block-align="center" during={{clock.{name}}}>{escape(line)}</typo:Flow>'
             )
             layers.append(f"<film:Track source={{{name}l{line_index}.visual}}/>")
         if "media" in item:

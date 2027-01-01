@@ -43,8 +43,10 @@ class AuthoringTests(unittest.TestCase):
                 for left, top, right, bottom in regions.values():
                     self.assertTrue(0 <= left < right <= 100 and 0 <= top < bottom <= 100)
                 self.assertRegex(film, r'<visual:Clip id="clip0"[^>]+frame=\{picture\}[^>]+fit="contain"')
-                self.assertRegex(film, r'<typo:Flow id="scene0"[^>]+within=\{caption\}')
-                self.assertRegex(film, r'<typo:Flow id="scene1"[^>]+within=\{body\}')
+                self.assertRegex(film, r'<space:Frame id="cap0" within=\{caption\}')
+                self.assertRegex(film, r'<space:Frame id="body0" within=\{body\}')
+                self.assertRegex(film, r'<typo:Flow id="scene0l0"[^>]+within=\{cap0\}')
+                self.assertRegex(film, r'<typo:Flow id="scene1l0"[^>]+within=\{body0\}')
                 self.assertIn('from="0s" for="2s"', film)
                 self.assertIn('from="2s" for="3s"', film)
                 self.assertEqual(value, original)
@@ -115,7 +117,9 @@ class AuthoringTests(unittest.TestCase):
         value = scene()
         value["scenes"][0]["text"] = '</typo:Flow><import from="evil"/> & {not-a-reference}'
         text = project(value)["files"]["film.svml"]
-        self.assertIn('&lt;/typo:Flow&gt;&lt;import from="evil"/&gt; &amp; {not-a-reference}', text)
+        self.assertIn('&lt;/typo:Flow&gt;&lt;import', text)
+        self.assertIn('from="evil"/&gt; &amp;', text)
+        self.assertIn('{not-a-reference}', text)
         self.assertNotIn('<import from="evil"', text)
         self.assertEqual(text.count("<import "), 7)
         self.assertNotIn("https://", text)

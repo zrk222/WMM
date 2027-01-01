@@ -273,7 +273,7 @@ def cleanup(runtime, folder, key, unfinished):
     )
 
 
-def silent_video(path, alive=lambda: None):
+def silent_video(path: object, alive: Any = lambda: None) -> None:
     """Publish only silent video: a Hypit result can carry an audio track the profile excludes."""
     path = Path(path)
     if not path.is_file():
