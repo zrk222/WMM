@@ -130,6 +130,28 @@ def footage_item(item: object) -> SceneItem:
     return result
 
 
+MAX_LINES = 4
+LINE_CHARS = 22
+
+
+def wrap_lines(text):
+    """Break copy into at most MAX_LINES short lines so the compiler never splits a word."""
+    words = text.split()
+    lines, current = [], ""
+    for word in words:
+        candidate = (current + " " + word).strip()
+        if current and len(candidate) > LINE_CHARS:
+            lines.append(current)
+            current = word
+        else:
+            current = candidate
+    if current:
+        lines.append(current)
+    if len(lines) > MAX_LINES:
+        raise Invalid("Caption needs more than four short lines; shorten the scene copy")
+    return lines
+
+
 def composition(value, qr_insets: tuple[int, int] = (0, 0)):
     """Emit a fixed vocabulary; literal text never becomes an attribute or import."""
     width, height = SHAPES[value["shape"]]
@@ -151,15 +173,21 @@ def composition(value, qr_insets: tuple[int, int] = (0, 0)):
         if has_footage
         else ""
     )
+    line_step = 4 if has_footage else 25
+    line_scope = "caption" if has_footage else "body"
+    line_frames = "".join(
+        f'<space:Frame id="line{i}" within={{{line_scope}}} left="0%" top="{i * line_step}%" right="100%" bottom="{(i + 1) * line_step}%"/>\n'
+        for i in range(MAX_LINES)
+    )
     start = 0
     for index, item in enumerate(value["scenes"]):
         name = "scene" + str(index)
         windows.append(f'<time:Window id="{name}" from="{start}s" for="{item["seconds"]}s"/>')
-        text_frame = "caption" if "media" in item else "body"
-        tracks.append(
-            f'<typo:Flow id="{name}" timeline={{clock.timeline}} within={{{text_frame}}} style={{body-style}} z="20" align="center" block-align="center" during={{clock.{name}}}>{escape(" ".join(item["text"].split()))}</typo:Flow>'
-        )
-        layers.append(f"<film:Track source={{{name}.visual}}/>")
+        for line_index, line in enumerate(wrap_lines(" ".join(item["text"].split()))):
+            tracks.append(
+                f'<typo:Flow id="{name}l{line_index}" timeline={{clock.timeline}} within={{line{line_index}}} style={{body-style}} z="20" align="center" block-align="center" during={{clock.{name}}}>{escape(line)}</typo:Flow>'
+            )
+            layers.append(f"<film:Track source={{{name}l{line_index}.visual}}/>")
         if "media" in item:
             media_declarations.append(
                 f'<media:Video id="original{index}" src="./assets/scene{index}.mp4"/>\n'
@@ -191,7 +219,7 @@ def composition(value, qr_insets: tuple[int, int] = (0, 0)):
 <space:Canvas id="canvas" width="{width}" height="{height}"/>
 <space:Frame id="heading" within={{canvas.bounds}} left="{heading_left}%" top="6%" right="92%" bottom="22%"/>
 <space:Frame id="body" within={{canvas.bounds}} left="8%" top="{body_top}%" right="92%" bottom="88%"/>
-{footage_frames}<media:Font id="font" src="./font.ttf" weight="400" style="normal"/>
+{footage_frames}{line_frames}<media:Font id="font" src="./font.ttf" weight="400" style="normal"/>
 <typo:Style id="title-style" recipe={{style.text.title}} font={{font}}/>
 <typo:Style id="body-style" recipe={{style.text.body}} font={{font}}/>
 {media_source}<typo:Flow id="title" timeline={{clock.timeline}} within={{heading}} style={{title-style}} z="10" align="center" block-align="center" during={{clock.window}}>{escape(value["title"])}</typo:Flow>

@@ -259,10 +259,18 @@ def cleanup(runtime, folder, key, unfinished):
             invoke(runtime, folder, ["cancel", key, "--runtime", "runtime.json"])
         except Invalid:
             cancelled = False
-    stopped = invoke(runtime, folder, ["runtime", "down", "--runtime", "runtime.json"])
-    if stopped.get("worker") != "stopped" or not cancelled:
-        raise Invalid("Hypit cleanup could not be confirmed; inspect the retained private runtime")
-    return dict(worker="STOPPED", cancellation="REQUESTED" if key and unfinished else "NOT_NEEDED")
+    warning = None
+    try:
+        stopped = invoke(runtime, folder, ["runtime", "down", "--runtime", "runtime.json"])
+        if stopped.get("worker") != "stopped" or not cancelled:
+            warning = "Runtime worker did not confirm shutdown"
+    except Invalid as exc:
+        warning = str(exc)[:200] or "Runtime worker did not confirm shutdown"
+    return dict(
+        worker="STOPPED" if warning is None else "UNCONFIRMED",
+        cancellation="REQUESTED" if key and unfinished else "NOT_NEEDED",
+        warning=warning,
+    )
 
 
 def silent_video(path, alive=lambda: None):
