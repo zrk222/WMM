@@ -257,10 +257,59 @@ def cleanup(runtime, folder, key, unfinished):
             invoke(runtime, folder, ["cancel", key, "--runtime", "runtime.json"])
         except Invalid:
             cancelled = False
-    stopped = invoke(runtime, folder, ["runtime", "down", "--runtime", "runtime.json"])
-    if stopped.get("worker") != "stopped" or not cancelled:
-        raise Invalid("Hypit cleanup could not be confirmed; inspect the retained private runtime")
-    return dict(worker="STOPPED", cancellation="REQUESTED" if key and unfinished else "NOT_NEEDED")
+    warning = None
+    try:
+        stopped = invoke(runtime, folder, ["runtime", "down", "--runtime", "runtime.json"])
+        if stopped.get("worker") != "stopped" or not cancelled:
+            warning = "Runtime worker did not confirm shutdown"
+    except Invalid as exc:
+        warning = str(exc)[:200] or "Runtime worker did not confirm shutdown"
+    return dict(
+        worker="STOPPED" if warning is None else "UNCONFIRMED",
+        cancellation="REQUESTED" if key and unfinished else "NOT_NEEDED",
+        warning=warning,
+    )
+
+
+def silent_video(path: str | Path, alive: Any = lambda: None) -> None:
+    """Publish only silent video: a Hypit result can carry an audio track the profile excludes."""
+    target = Path(path)
+    if not target.is_file():
+        raise Invalid("Hypit produced no video to inspect")
+    native = capability()
+    tools = native.get("tools")
+    ffmpeg = tools.get("ffmpeg") if isinstance(tools, dict) else None
+    if not isinstance(ffmpeg, str):
+        raise Invalid("FFmpeg is required to confirm a silent video")
+    staged = target.with_name("video.silent.mp4")
+    try:
+        result = capture(
+            [
+                ffmpeg,
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-nostdin",
+                "-y",
+                "-i",
+                str(target),
+                "-map",
+                "0:v:0",
+                "-c",
+                "copy",
+                "-an",
+                str(staged),
+            ],
+            folder=target.parent,
+            alive=alive,
+            timeout=60,
+        )
+    except (OSError, ValueError):
+        raise Invalid("Could not confirm a silent video") from None
+    if result["code"] or not staged.is_file() or not 0 < staged.stat().st_size <= MAX_BYTES:
+        raise Invalid("Could not confirm a silent video")
+    staged.replace(target)
+    alive()
 
 
 def render(
@@ -306,6 +355,7 @@ def render(
         observe(runtime, folder, key, alive)
         complete = True
         invoke(runtime, folder, ["get", key, "--output", "final.video", "--to", "video.mp4"], alive)
+        silent_video(folder / "video.mp4", alive)
         alive()
         if download_qr is not None:
             stamp_download_qr(folder, SHAPES[scene["shape"]], download_qr, alive)
