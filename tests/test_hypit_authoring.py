@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 import unittest
+
 from mission_control.common import Invalid
 from mission_control.hypit_authoring import project, scene_contract, xml_character
 
@@ -117,9 +118,9 @@ class AuthoringTests(unittest.TestCase):
         value = scene()
         value["scenes"][0]["text"] = '</typo:Flow><import from="evil"/> & {not-a-reference}'
         text = project(value)["files"]["film.svml"]
-        self.assertIn('&lt;/typo:Flow&gt;&lt;import', text)
+        self.assertIn("&lt;/typo:Flow&gt;&lt;import", text)
         self.assertIn('from="evil"/&gt; &amp;', text)
-        self.assertIn('{not-a-reference}', text)
+        self.assertIn("{not-a-reference}", text)
         self.assertNotIn('<import from="evil"', text)
         self.assertEqual(text.count("<import "), 7)
         self.assertNotIn("https://", text)

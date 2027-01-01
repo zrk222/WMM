@@ -2,10 +2,8 @@
 
 import hashlib
 import json
-import os
 import re
 import shutil
-import subprocess
 import time
 from pathlib import Path
 from typing import Any
@@ -275,27 +273,40 @@ def cleanup(runtime, folder, key, unfinished):
 
 def silent_video(path: object, alive: Any = lambda: None) -> None:
     """Publish only silent video: a Hypit result can carry an audio track the profile excludes."""
-    path = Path(path)
-    if not path.is_file():
+    target = Path(path)
+    if not target.is_file():
         raise Invalid("Hypit produced no video to inspect")
     tools = capability()["tools"]
     if not tools.get("ffmpeg"):
         raise Invalid("FFmpeg is required to confirm a silent video")
-    staged = path.with_name("video.silent.mp4")
-    flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+    staged = target.with_name("video.silent.mp4")
     try:
-        result = subprocess.run(
+        result = capture(
             [
-                tools["ffmpeg"], "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
-                "-i", str(path), "-map", "0:v:0", "-c", "copy", "-an", str(staged),
+                tools["ffmpeg"],
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-nostdin",
+                "-y",
+                "-i",
+                str(target),
+                "-map",
+                "0:v:0",
+                "-c",
+                "copy",
+                "-an",
+                str(staged),
             ],
-            stdin=subprocess.DEVNULL, capture_output=True, timeout=60, creationflags=flags,
+            folder=target.parent,
+            alive=alive,
+            timeout=60,
         )
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise Invalid("Could not confirm a silent video") from exc
-    if result.returncode or not staged.is_file() or not 0 < staged.stat().st_size <= MAX_BYTES:
+    except (OSError, ValueError):
+        raise Invalid("Could not confirm a silent video") from None
+    if result["code"] or not staged.is_file() or not 0 < staged.stat().st_size <= MAX_BYTES:
         raise Invalid("Could not confirm a silent video")
-    staged.replace(path)
+    staged.replace(target)
     alive()
 
 

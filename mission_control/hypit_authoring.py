@@ -175,7 +175,9 @@ def composition(value, qr_insets: tuple[int, int] = (0, 0)):
     )
     line_frames = "".join(
         f'<space:Frame id="{scope}{i}" within={{{frame}}} left="0%" top="{i * step}%" right="100%" bottom="{(i + 1) * step}%"/>\n'
-        for scope, frame, step in ((("body", "body", 25), ("cap", "caption", 4)) if has_footage else (("body", "body", 25),))
+        for scope, frame, step in (
+            (("body", "body", 25), ("cap", "caption", 4)) if has_footage else (("body", "body", 25),)
+        )
         for i in range(MAX_LINES)
     )
     start = 0
